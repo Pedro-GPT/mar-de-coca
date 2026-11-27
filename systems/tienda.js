@@ -1,0 +1,50 @@
+// Tiendas: catálogo, precios y compras. Sin Three.js.
+import { condena } from './partida.js';
+// dano/cabeza: vida que quita; cad: segundos entre disparos; cap: cargador; auto: dispara manteniendo el botón; disp: dispersión
+export const ARMAS = {
+  pistola: { nombre: 'Pistola', cap: 12, dano: 34, cabeza: 75, cad: .22, retro: 1, disp: 0, precio: 0 },
+  pesada: { nombre: 'Pistola pesada', cap: 8, dano: 58, cabeza: 120, cad: .42, retro: 2, disp: 0, precio: 900, texto: 'Pega fuerte, dispara despacio' },
+  subfusil: { nombre: 'Subfusil', cap: 30, dano: 21, cabeza: 45, cad: .085, retro: .5, disp: .012, auto: true, precio: 1500, texto: 'Automático; menos preciso' },
+};
+// acel/max/giro multiplican la física del coche (systems/fisicaCoche.js)
+export const COCHES = {
+  utilitario: { nombre: 'Utilitario', precio: 700, color: 0xc9c5bb, acel: 1.1, max: 1, giro: 1.05, alto: 1, texto: 'Algo mejor que uno de la calle' },
+  berlina: { nombre: 'Berlina', precio: 1600, color: 0x16191d, acel: 1.3, max: 1.12, giro: 1.05, alto: .98, texto: 'Rápida y discreta' },
+  deportivo: { nombre: 'Deportivo', precio: 3500, color: 0xa81f1a, acel: 1.65, max: 1.28, giro: 1.15, alto: .9, texto: 'El que más corre' },
+};
+export const PRENDAS = ['Ropa de siempre', 'Granate', 'Azul', 'Verde', 'Gris oscuro', 'Arena'];
+export const PRECIO_ROPA = 60;
+export const TIENDAS = { armas: 'Armería', coches: 'Concesionario', ropa: 'Ropa', abogado: 'Abogado' };
+
+// Lo que se ofrece ahora. j: {dinero, inv, armaId, ropa, reserva, chaleco}; historial: delitos pendientes
+// accion: 'comprar' | 'usar' (ya es tuyo) | 'puesto' (no hay nada que hacer)
+export function catalogo(tipo, j, historial = {}) {
+  const l = [], pon = (id, nombre, texto, precio, accion = 'comprar') => l.push({ id, nombre, texto, precio, accion, puede: accion === 'usar' || (accion === 'comprar' && j.dinero >= precio) });
+  if (tipo === 'armas') {
+    for (const k in ARMAS) { const a = ARMAS[k], mia = j.inv.armas.includes(k); pon(k, a.nombre, `${a.texto || 'La de siempre'} · cargador de ${a.cap}`, mia ? 0 : a.precio, !mia ? 'comprar' : j.armaId === k ? 'puesto' : 'usar'); }
+    pon('balas', 'Munición (+24)', `Llevas ${j.reserva} de reserva`, 40); pon('chaleco', 'Chaleco antibalas', j.chaleco ? `Te queda un ${Math.round(j.chaleco)} %` : 'Para más de la mitad de cada bala', 300, j.chaleco >= 100 ? 'puesto' : 'comprar');
+    pon('silenciador', 'Silenciador', 'Los disparos se oyen a 14 m en vez de a 45', 500, j.inv.silenciador ? 'puesto' : 'comprar');
+  } else if (tipo === 'coches') for (const k in COCHES) { const c = COCHES[k], mio = j.inv.coches.includes(k); pon(k, c.nombre, c.texto + (mio ? ' · te lo sacan a la puerta' : ''), mio ? 0 : c.precio, mio ? 'usar' : 'comprar'); }
+  else if (tipo === 'ropa') PRENDAS.forEach((n, k) => { const mia = j.inv.ropas.includes(k); pon(k, n, k ? 'Si no te ven cambiarte, despista' : 'La tuya', mia ? 0 : PRECIO_ROPA, j.ropa === k ? 'puesto' : mia ? 'usar' : 'comprar'); });
+  else if (tipo === 'abogado') {
+    pon('iguala', 'Contratarlo por adelantado', 'La próxima condena te la rebaja sin cobrarte y no pierdes nada', 600, j.inv.abogado ? 'puesto' : 'comprar');
+    const c = condena(historial), hay = c.lista.length > 0; pon('expediente', 'Cerrar el expediente', hay ? `${c.lista.length} delito${c.lista.length > 1 ? 's' : ''} pendiente${c.lista.length > 1 ? 's' : ''}` : 'No tienes nada pendiente', hay ? Math.round(c.abogado * .6 / 10) * 10 : 0, hay ? 'comprar' : 'puesto');
+  }
+  return l;
+}
+// Compra o usa. Cambia j (dinero, inventario) y devuelve {ok, msg, efecto} — el efecto lo aplica main.js
+export function compra(tipo, id, j, historial = {}) {
+  const a = catalogo(tipo, j, historial).find(q => q.id === id); if (!a) return { ok: false, msg: 'No existe' };
+  if (a.accion === 'puesto') return { ok: false, msg: 'Ya lo tienes' }; if (!a.puede) return { ok: false, msg: 'No te llega el dinero' };
+  if (a.accion === 'comprar') j.dinero -= a.precio;
+  if (tipo === 'armas') {
+    if (id === 'balas') { j.reserva += 24; return { ok: true, msg: 'Munición comprada' }; }
+    if (id === 'chaleco') { j.chaleco = 100; return { ok: true, msg: 'Chaleco puesto' }; }
+    if (id === 'silenciador') { j.inv.silenciador = true; return { ok: true, msg: 'Silenciador montado' }; }
+    if (!j.inv.armas.includes(id)) { j.inv.armas.push(id); j.cargas[id] = ARMAS[id].cap; } return { ok: true, msg: a.nombre + ' en la mano', efecto: { arma: id } };
+  }
+  if (tipo === 'coches') { if (!j.inv.coches.includes(id)) j.inv.coches.push(id); return { ok: true, msg: a.nombre + ' en la puerta', efecto: { coche: id } }; }
+  if (tipo === 'ropa') { if (!j.inv.ropas.includes(id)) j.inv.ropas.push(id); return { ok: true, msg: 'Ropa cambiada', efecto: { ropa: id } }; }
+  if (id === 'iguala') { j.inv.abogado = true; return { ok: true, msg: 'El abogado está avisado' }; }
+  return { ok: true, msg: 'Expediente cerrado', efecto: { expediente: true } };
+}

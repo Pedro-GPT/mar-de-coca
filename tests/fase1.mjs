@@ -1,0 +1,20 @@
+// Pruebas sin render: node tests/fase1.mjs
+import assert from 'node:assert/strict';
+import { Colisiones } from '../systems/colisiones.js';
+import { pasoCoche, agarreLateral } from '../systems/fisicaCoche.js';
+import { CATALOGO } from '../animations/catalogo.js';
+const c = new Colisiones(); c.caja(0, 0, 10, 10, 5);
+let p = { x: 5.1, z: 0 }; assert(c.resolver(p, .35)); assert(Math.abs(p.x - 5.35) < 1e-9);
+p = { x: 4, z: 0 }; c.resolver(p, .35); assert(p.x >= 5.34, 'sale si está dentro');
+assert.equal(c.rayo({ x: -20, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, 50), 15); assert.equal(c.rayo({ x: -20, y: 6, z: 0 }, { x: 1, y: 0, z: 0 }, 50), 50);
+const nuevo = () => ({ x: 0, z: 0, th: 0, vx: 0, vz: 0, giro: 0, v: 0 }), corre = (k, e, s) => { for (let i = 0; i < s * 120; i++) pasoCoche(k, e, 1 / 120); return k; };
+let k = corre(nuevo(), { gas: 1, dir: 0 }, 6); assert(k.v > 20 && k.v < 44 && k.z > 50 && Math.abs(k.x) < 1e-6); console.log('6 s a fondo:', (k.v * 3.6).toFixed(0), 'km/h');
+corre(k, { gas: -1, dir: 0 }, 1); assert(k.v < 20); corre(k, { gas: -1, dir: 0 }, 6); assert(k.v < 0 && k.v >= -9, 'marcha atrás');
+k = corre(nuevo(), { gas: 1, dir: 0 }, 3); corre(k, { gas: .3, dir: 1 }, 1); assert(k.th > 0 && k.x > 0, 'izquierda = +x');
+const normal = Math.abs(k.desliz); k = corre(nuevo(), { gas: 1, dir: 0 }, 3); corre(k, { gas: 0, dir: 1, mano: true }, 1); assert(Math.abs(k.desliz) > normal, 'el freno de mano derrapa'); 
+for (let v = 0; v < 50; v += 5) for (const m of [false, true]) assert(agarreLateral(v, m) > 0 && agarreLateral(v, m) < 60);
+const pedidas = ['quieto', 'andar', 'correr', 'agacharse', 'apuntar', 'disparar', 'recargar', 'impacto', 'caer_herido', 'rendirse', 'esposado', 'sentado_coche', 'escoltado', 'conducir', 'entrar_coche', 'salir_coche', 'hablar'];
+const mira = (o, r) => { for (const q in o) { const v = o[q]; for (const x of [v].flat()) assert(Number.isFinite(x), r + '.' + q); } };
+for (const n of pedidas) assert(CATALOGO[n], n);
+for (const n in CATALOGO) for (let t = 0; t < 3; t += .05) mira(CATALOGO[n].f(CATALOGO[n].dur ? Math.min(t, CATALOGO[n].dur) : t, { fase: t % 1, cab: 10, dir: .5 }), n + '@' + t.toFixed(2));
+console.log('OK fase 1:', Object.keys(CATALOGO).length, 'animaciones');
