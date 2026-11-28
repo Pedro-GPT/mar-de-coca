@@ -7,7 +7,7 @@ import { ARMAS } from './tienda.js';
 const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export class Jugador {
   constructor(escena, ciudad, per, coches) {
-    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0 }; this.cigarro = 0; this.puntos = 12; // puntos del carnet (systems/carnet.js)
+    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0, botin: [] }; this.cigarro = 0; this.puntos = 12; // puntos del carnet (systems/carnet.js)
     Object.assign(this, { escena, ciudad, coches, esq: per.esq, anim: per.anim, x: -80, z: 108, y: .15, th: Math.PI, vel: 0, modo: 'pie', agachado: false, rendido: false, vida: 100, balas: 12, reserva: 60, coche: null, espera: 0, dinero: 250, ropa: 0, tinte: per.tinte, tDisparo: 99, mundo: null, ritmo: 1, aviso: '' });
     escena.add(this.esq.raiz); this.g = this.esq.raiz; this.nombres = Object.keys(CATALOGO);
     // Pistola sujeta a la mano derecha: en reposo (T) el cañón sigue los dedos y el pulgar queda arriba
@@ -31,7 +31,7 @@ export class Jugador {
     this.g.visible = this.modo !== 'oculto';
     this.anim.estado.cab = this.mirando ? -cam.pitch * 57.3 : 0;
     this.anim.paso(dt, this.ritmo);
-    this.arma.visible = !!this.anim.torso && this.anim.torso !== 'impacto' || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
+    this.arma.visible = !!this.anim.torso && !['impacto', 'encender', 'calada'].includes(this.anim.torso) || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
     if (this.modo !== 'coche' || this.visor != null) { this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(0, this.th, 0); }
     else { const c = this.coche, p = c.punto(.38, -.25); this.g.position.set(p.x, c.y, p.z); this.g.rotation.set(0, c.th, 0); }
     this._fuma(dt, en);
@@ -40,7 +40,7 @@ export class Jugador {
   _fuma(dt, en) {
     if (en.pulsada('KeyT') && (this.modo === 'pie' || this.modo === 'coche') && this.visor == null) {
       if (this.cigarro > 0) { this.cigarro = 0; this.mundo?.di?.('Tiras el cigarrillo.'); }
-      else if (this.inv.tabaco > 0) { this.inv.tabaco--; this.cigarro = 40; this.tCalada = 2; this.sonido?.pon('mechero'); }
+      else if (this.inv.tabaco > 0) { this.inv.tabaco--; this.cigarro = 40; this.tCalada = 7; this.anim.ponTorso('encender', .2, true); this.sonido?.pon('mechero'); }
       else this.mundo?.di?.('No te queda tabaco: hay un estanco en el mapa (círculo blanco).');
     }
     if (!this.cig) {
@@ -49,20 +49,22 @@ export class Jugador {
       cil(.0045, .055, papel, .045); cil(.0047, .022, new THREE.MeshStandardMaterial({ color: 0xc58a4a, roughness: .9 }), .007); this.brasa = cil(.0046, .006, new THREE.MeshBasicMaterial({ color: 0xff5a1a }), .074);
       const lz = document.createElement('canvas'); lz.width = lz.height = 64; const x = lz.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
       const tex = new THREE.CanvasTexture(lz); this.humo = Array.from({ length: 28 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xd9d9d6, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.vida = 0; this.escena.add(s); return s; });
+      this.llama = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.llama.scale.setScalar(.035); this.llama.visible = false; this.escena.add(this.llama);
       this.escena.add(g); this.tHumo = 0;
     }
-    const on = this.cigarro > 0 && this.modo !== 'oculto' && this.visor == null; this.cig.visible = on;
+    const on = this.cigarro > 0 && this.modo !== 'oculto' && this.visor == null; this.cig.visible = on; if (!on && this.llama) this.llama.visible = false;
     if (on) {
       this.cigarro -= dt; if (this.cigarro <= 0) this.mundo?.di?.('Se acabó el cigarrillo.');
-      this.g.updateMatrixWorld(true); const h = this.esq.huesos[this.esq.idx.Head], b = h.getWorldPosition(new THREE.Vector3()), th = this.g.rotation.y, f = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
-      const B = this.boca || { f: .155, y: .03 }; b.addScaledVector(f, B.f).y += B.y; // la boca respecto al hueso de la cabeza (por defecto, fuera de la máscara del soldado)
-      this.cig.position.copy(b); this.cig.rotation.set(.35, th, 0);
-      const punta = b.clone().addScaledVector(f, .07); punta.y -= .026;
-      this.tCalada -= dt; const calada = this.tCalada < 0 && this.tCalada > -1.2; if (this.tCalada < -4 - Math.random() * 3) this.tCalada = 0;
-      this.brasa.material.color.setHex(calada ? 0xffb04a : 0xff4a12);
+      this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), th = this.g.rotation.y, f = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+      const b = pos(E.idx.Head), B = this.boca || { f: .155, y: .03 }; b.addScaledVector(f, B.f).y += B.y; // la boca, respecto al hueso de la cabeza
+      // El cigarrillo va entre los dedos de la mano derecha (sigue la dirección antebrazo → mano); solo llega a la boca en las caladas
+      const mano = pos(E.idx.RMano), dir = mano.clone().sub(pos(E.idx.RAnte)).normalize(); this.cig.position.copy(mano).addScaledVector(dir, .075); this.cig.lookAt(this.cig.position.clone().add(dir));
+      const punta = this.cig.position.clone().addScaledVector(dir, .077), A = this.anim, tt = A.tt, enciende = A.torso === 'encender' && !A.torsoTerminado, fuma = A.torso === 'calada' && !A.torsoTerminado;
+      this.llama.visible = enciende && tt > 1.6 && tt < 2.4; if (this.llama.visible) { this.llama.position.copy(pos(E.idx.LMano)).addScaledVector(f, .05).y += .05; this.llama.scale.setScalar(.03 + Math.random() * .012); }
+      if (!enciende && !fuma && (this.tCalada -= dt) <= 0 && !this.mirando && !this.rendido && (this.modo === 'pie' || this.modo === 'coche') && (!A.torso || A.torsoTerminado)) { A.ponTorso('calada', .2, true); this.tCalada = 6 + Math.random() * 4; this.soplo = false; }
+      this.brasa.material.color.setHex((fuma && tt > .7 && tt < 1.5) || (enciende && tt > 2 && tt < 2.6) ? 0xffb04a : 0xff4a12);
       if ((this.tHumo -= dt) <= 0) { this.tHumo = .22; this._bocanada(punta, .04, .4); }
-      if (this.tCalada < -1.2 && !this.soplo) { this.soplo = true; this.sonido?.pon('calada'); for (let k = 0; k < 4; k++) this._bocanada(b.clone().addScaledVector(f, .05 + k * .05), .09, .75, f); }
-      if (this.tCalada >= 0) this.soplo = false;
+      if (fuma && tt > 1.7 && !this.soplo) { this.soplo = true; this.sonido?.pon('calada'); for (let k = 0; k < 4; k++) this._bocanada(b.clone().addScaledVector(f, .05 + k * .05), .09, .75, f); }
     }
     for (const s of this.humo || []) if (s.vida > 0) { s.vida -= dt; const k = 1 - s.vida / s.dur; s.position.y += dt * .22; s.position.addScaledVector(s.v, dt); s.scale.setScalar(s.ini + k * .32); s.material.opacity = s.op * (1 - k); if (s.vida <= 0) s.visible = false; }
   }
@@ -71,7 +73,7 @@ export class Jugador {
     if (en.pulsada('Space')) { this.rendido = !this.rendido; this.agachado = false; }
     if (en.pulsada('KeyC') && !this.rendido) this.agachado = !this.agachado;
     const a = this.anim, ad = en.eje('KeyW', 'KeyS'), la = en.eje('KeyA', 'KeyD'), hay = (ad || la) && !this.rendido;
-    const apunta = en.apunta && !this.rendido; this.mirando = apunta;
+    const apunta = en.apunta && !this.rendido && !this.desarmado; this.mirando = apunta; // desarmado: en la cárcel
     const corre = hay && en.tiene('ShiftLeft') && !apunta; if (corre) this.agachado = false;
     const meta = !hay ? 0 : this.agachado ? 1.3 : corre ? 5.2 : apunta ? 1.5 : 1.9;
     this.vel += (meta - this.vel) * (1 - Math.exp(-dt * 9)); if (this.vel < .03) this.vel = 0;
@@ -86,7 +88,7 @@ export class Jugador {
     else if (this.vel > .25) { a.pon(this.agachado ? 'andar_agachado' : 'andar'); this.ritmo = atras * this.vel / (this.agachado ? 1.1 : 1.65); }
     else a.pon(this.agachado ? 'agacharse' : 'quieto', .28);
     // Arma
-    for (const [k, id] of Object.keys(ARMAS).entries()) if (en.pulsada('Digit' + (k + 1)) && this.inv.armas.includes(id) && id !== this.armaId) this.equipa(id);
+    for (const [k, id] of Object.keys(ARMAS).entries()) if (!this.desarmado && en.pulsada('Digit' + (k + 1)) && this.inv.armas.includes(id) && id !== this.armaId) this.equipa(id);
     const recarga = a.torso === 'recargar' && !a.torsoTerminado;
     if (this.rendido) a.ponTorso(null);
     else if (recarga) { }
@@ -96,7 +98,7 @@ export class Jugador {
       else if (apunta) {
         if ((en.dispara || (this.esp.auto && en.mantiene && this.balas)) && !this.espera) { if (this.balas) { this._dispara(cam); a.ponTorso('disparar', .05, true); } else if (this.reserva) { a.ponTorso('recargar'); this.sonido?.pon('recarga'); } else this.sonido?.pon('vacio'); }
         else if (a.torso !== 'disparar' || a.torsoTerminado) a.ponTorso('apuntar', .18);
-      } else if (a.torso !== 'impacto' || a.torsoTerminado) a.ponTorso(null, .25);
+      } else if (!['impacto', 'encender', 'calada'].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
     }
     // Interacciones: contenedor, ropa, coche
     if (!this.rendido && this.mundo.interaccion(this, en)) return;

@@ -42,6 +42,36 @@ export function creaDecorados(escena, col) {
     const v = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .35, 40).rotateX(Math.PI / 2), M.acero); v.position.set(0, 1.5, -8.8); g.add(v); for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.1, .07, .07), M.blanco); r.position.set(0, 1.5, -8.58); r.rotation.z = k * Math.PI / 4; g.add(r); }
     caja(g, M.negro, 0, 0, 8.96, 2.2, 2.6, .06);
   }
+  { // Casa para robar (se juega: lleva colisiones). Salón a la izquierda, dormitorio a la derecha; entrada en z = +5
+    const g = grupo('casa', 1880, 0), X = 1880, A = 12, F = 10, crema = mat({ color: 0xd8cdb4 }), tela = mat({ color: 0x5b6b7a }), sabana = mat({ color: 0xe9e4da });
+    sala(g, A, F, 2.8, crema, M.madera); tubo(g, -3, 2.73, 0); tubo(g, 3, 2.73, 0);
+    for (const s of [-1, 1]) { col.caja(X + s * (A / 2 + .3), 0, .6, F + 1, 2.8); col.caja(X, s * (F / 2 + .3), A + 1, .6, 2.8); }
+    const mueble = (m, x, z, a, f, h, y = 0) => { caja(g, m, x, y, z, a, h, f); col.caja(X + x, z, a, f, h + y); };
+    caja(g, crema, 1, 0, -1.2, .16, 2.8, 5.6); col.caja(X + 1, -1.2, .16, 5.6, 2.8); // tabique entre salón y dormitorio
+    mueble(M.madera, -4.2, -4.4, 2.2, .5, .7); mueble(tela, -3.6, -.2, 2.4, .9, .45); caja(g, tela, -3.6, .45, .2, 2.4, .5, .18); // mueble de la tele y sofá
+    mueble(M.madera, -1.2, 1, 1.4, .8, .74); mueble(M.madera, 2.2, .3, 1.2, .7, .74); // mesa del salón y escritorio
+    mueble(sabana, 4.3, -2.6, 1.6, 2.1, .5); caja(g, M.madera, 4.3, 0, -3.7, 1.6, .9, .08); mueble(M.madera, 4.6, -4.5, 1, .45, .85); mueble(M.madera, 5.6, 1.5, .6, 1.6, 2); // cama, cómoda y armario
+    caja(g, M.negro, 0, 0, 4.98, 1.2, 2.2, .06); // puerta
+  }
+  { // Cárcel de Cala Negra (se juega): patio con muros, bloque de celdas al norte, comedor al este, taller al oeste y pesas
+    const X = 2100, g = grupo('prision', X, 0), A = 60, F = 50, H = 6;
+    const muro = (x, z, a, f, h, m = M.hormigon) => { caja(g, m, x, 0, z, a, h, f); col.caja(X + x, z, a, f, h); };
+    caja(g, M.hormigon, 0, -.1, 0, A + 20, .1, F + 20); // suelo
+    for (const s of [-1, 1]) { muro(s * (A / 2), 0, 1, F + 1, H); muro(0, s * (F / 2), A + 1, 1, H); }
+    for (const [x, z] of [[-29, -24], [29, -24], [-29, 24], [29, 24]]) { caja(g, M.hormigon, x, 0, z, 2.4, 9, 2.4); caja(g, M.negro, x, 9, z, 3, .3, 3); } // torres
+    caja(g, M.acero, 0, 0, 24.4, 6, 4.6, .3); // portón
+    // Bloque de celdas: 8 celdas de 6 m; la tuya es la 4.ª (x = -3)
+    muro(0, -24, A - 2, .4, 3.4); caja(g, M.techo, 0, 3.4, -19.5, A - 2, .2, 9.4); caja(g, M.pared, 0, 3.6, -15.2, A - 2, 2.4, .3);
+    for (let k = 0; k <= 8; k++) muro(-24 + k * 6, -19.5, .3, 9, 3.4, M.pared);
+    for (let k = 0; k < 8; k++) { const x = -21 + k * 6; caja(g, M.acero, x - 1.6, .45, -22.5, 2, .06, .9); caja(g, M.manta, x - 1.6, .51, -22.5, 1.9, .14, .85); if (k !== 3) { rejas(g, x, -15.2, 5.6, 3.4, 'x'); col.caja(X + x, -15.2, 5.8, .3, 3.4); } else { rejas(g, x - 1.9, -15.2, 1.8, 3.4, 'x'); rejas(g, x + 1.9, -15.2, 1.8, 3.4, 'x'); col.caja(X + x - 1.9, -15.2, 1.9, .3, 3.4); col.caja(X + x + 1.9, -15.2, 1.9, .3, 3.4); } }
+    caja(g, M.negro, -3, 1.6, -23.75, 1, .7, .05); // ventana de tu celda
+    // Comedor (este) y taller (oeste): tres paredes y la entrada al patio
+    for (const s of [-1, 1]) { const cx = s * 21; muro(cx, -1, 16, .3, 3.2); muro(cx, 17, 16, .3, 3.2); muro(cx - s * 8, 4, .3, 6, 3.2, M.pared); muro(cx - s * 8, 14, .3, 6, 3.2, M.pared); caja(g, M.techo, cx, 3.2, 8, 16, .2, 18.3); }
+    for (const z of [3, 7, 11, 15]) { caja(g, M.madera, 21, 0, z - 1, 9, .75, 1.1); col.caja(X + 21, z - 1, 9, 1.1, .75); } // mesas del comedor
+    caja(g, M.acero, -24, 0, 6, 1.2, .9, 6); col.caja(X - 24, 6, 1.2, 6, .9); caja(g, M.madera, -18, 0, 12, 4, .9, 1.2); col.caja(X - 18, 12, 4, 1.2, .9); // bancos de trabajo
+    for (const [x, z] of [[-6, 9], [-3, 11], [-8, 12]]) { caja(g, M.negro, x, 0, z, 1.6, .45, .5); caja(g, M.acero, x, .9, z, 1.8, .05, .05); } // pesas
+    for (const [x, z] of [[8, -6], [-12, -4], [10, 16]]) { caja(g, M.madera, x, 0, z, 3, .45, .6); col.caja(X + x, z, 3, .6, .45); } // bancos del patio
+  }
   // Dos luces fijas que se mueven al decorado activo (crear luces en marcha obliga a recompilar)
   const L1 = new THREE.PointLight(0xfff0d8, 0, 14, 1.6), L2 = new THREE.PointLight(0xfff0d8, 0, 14, 1.6); escena.add(L1, L2);
   D.enciende = (n, i = 14) => { for (const k in D) if (D[k].g) D[k].g.visible = k === n; const d = D[n]; L1.intensity = L2.intensity = d ? i : 0; if (d) { const f = n === 'muro' ? [[-5, 5, -1.8], [3, 4, 4]] : n === 'banco' ? [[0, 3.6, 4], [0, 3.6, -5]] : n === 'pasillo' ? [[0, 2.7, 8], [0, 2.7, -2]] : [[0, 2.6, 1.5], [0, 2.6, -1.5]]; L1.position.set(d.x + f[0][0], f[0][1], d.z + f[0][2]); L2.position.set(d.x + f[1][0], f[1][1], d.z + f[1][2]); } };

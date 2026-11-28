@@ -1,0 +1,12 @@
+{
+ "id": "c_respeto", "titulo": "Respeto", "libre": true, "carcel": true, "punto": [2092, 8], "inicio": "intro",
+ "pasos": {
+  "intro": {"tipo": "mensaje", "quien": "El Toro", "texto": "Aquí se respeta al que aguanta. Levanta esas pesas delante de todos.", "dur": 8, "sig": "pesas"},
+  "pesas": {"tipo": "mantener", "objetivo": "Levanta pesas delante del patio", "punto": [2094, 10], "radio": 2, "seg": 15, "accion": "Levantando pesas…", "sig": "oferta"},
+  "oferta": {"tipo": "decision", "texto": "El Toro te ofrece entrar en su grupo.", "segundos": 10, "opciones": [
+    {"id": "aceptar", "texto": "Aceptar: con él nadie te toca", "resumen": "Entraste en el grupo del Toro", "efectos": {"marca": "c_respeto", "condena": -20}, "sig": "acaba"},
+    {"id": "solo", "texto": "Rechazarlo con educación", "resumen": "Rechazaste al Toro sin ofenderle", "efectos": {"marca": "c_respeto", "condena": -10}, "sig": "acaba"},
+    {"id": "nada", "texto": "Darle la espalda", "peor": true, "resumen": "Le diste la espalda al Toro", "efectos": {"condena": 15}, "sig": "acaba"}]},
+  "acaba": {"tipo": "fin", "resultado": "limpio", "pago": 0, "sinEscena": true, "reaccion": ""}
+ }
+}

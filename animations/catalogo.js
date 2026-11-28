@@ -15,6 +15,9 @@ const pasos = (f, zancada, flexion, sube) => { // ciclo de piernas
   const [mi, pi] = pierna(f, .05), [md, pd] = pierna(f + PI, -.05);
   return { musloI: mi, piernaI: pi, musloD: md, piernaD: pd, pieLibre: .6, sube };
 };
+// Zancada de carrera de una pierna. g: fase (rad). El muslo va de atrás (-) a delante (+); en el vuelo hacia delante
+// la rodilla se dobla mucho (el talón sube detrás) y se estira justo antes de pisar; apoyada, casi recta
+const zancada = (g, x) => { const a = .55 * sin(g) + .12, k = .28 + 1.55 * max(0, cos(g + .45)) ** 1.3, b = a - k; return [[x, -cos(a), sin(a)], [x * .6, -cos(b), sin(b)]]; };
 const AGACHADO = { musloI: [.14, -.1, 1], piernaI: [.06, -1, -.15], musloD: [-.18, -.7, .5], piernaD: [-.06, -.25, -1], pieLibre: .5, torso: [28, 0, 0], cabeza: [-22, 0, 0] };
 const EN_PIE = { musloI: [.06, -1, .02], piernaI: [.03, -1, -.03], musloD: [-.06, -1, .02], piernaD: [-.03, -1, -.03], torso: [0, 0, 0], cabeza: [0, 0, 0], raiz: [0, 0, 0], mueve: [0, 0, 0] };
 const SENTADO = { musloI: [.13, .25, 1], piernaI: [.05, -.55, .8], musloD: [-.13, .25, 1], piernaD: [-.05, -.55, .8], torso: [-7, 0, 0], cabeza: [10, 0, 0], alto: .5, raiz: [0, 0, 0], mueve: [0, 0, 0] };
@@ -22,10 +25,13 @@ const ATRAS = { manoI: [.05, .95, -.2], manoD: [-.05, .95, -.2], codoI: [1, 0, -
 const BAJAS = { manoI: [.25, .86, .06], manoD: [-.25, .86, .06], codoI: [.6, 0, -1], codoD: [-.6, 0, -1] };
 const MIRA = { manoI: [.0, 1.43, .47], manoD: [-.03, 1.46, .44], codoI: [1, -1, 0], codoD: [-1, -1, 0], giroI: -75, giroD: 90, puno: 70 };
 
+// Tabaco. Mano derecha: bolsillo → boca (el cigarrillo va entre los dedos); la izquierda trae el mechero
+const F0 = { manoI: [.25, .86, .06], manoD: [-.25, .86, .06], codoI: [.6, 0, -1], codoD: [-.6, 0, -1], puno: 20, torso: [2, 0, 0], cabeza: [0, 0, 0] };
+const BOCA = [-.05, 1.53, .14], BOLSILLO_D = [-.21, .93, .08], BOLSILLO_I = [.21, .93, .08], SUJETA = [-.22, 1.02, .14], MECHERO = [.04, 1.5, .21];
 export const CATALOGO = {
   quieto: { f: t => ({ torso: [1 + sin(t * 1.7), 0, 0], cabeza: [0, sin(t * .5) * 6, 0], brazoI: [.2, -1, -.02], brazoD: [-.2, -1, -.02] }) },
   andar: { paso: 1, f: (t, e) => { const g = e.fase * 2 * PI, s = sin(g) * .38; return { ...pasos(g, .42, .4, 0), torso: [3, -sin(g) * 6, 0], brazoI: [.16, -1, -s], brazoD: [-.16, -1, s] }; } },
-  correr: { paso: 1, f: (t, e) => { const g = e.fase * 2 * PI, s = sin(g) * .9; return { ...pasos(g, .85, 1.1, .05 + .03 * cos(2 * g)), torso: [13, -sin(g) * 12, 0], cabeza: [-8, 0, 0], brazoI: [.25, -1, -s], anteI: [.02, -.3, 1 - s * .5], brazoD: [-.25, -1, s], anteD: [-.02, -.3, 1 + s * .5], puno: 60 }; } },
+  correr: { paso: 1, f: (t, e) => { const g = e.fase * 2 * PI, s = sin(g), [mi, pi] = zancada(g, .06), [md, pd] = zancada(g + PI, -.06); return { musloI: mi, piernaI: pi, musloD: md, piernaD: pd, pieLibre: .7, sube: .07 + .045 * cos(2 * g - .9), torso: [15, -s * 11, 0], cabeza: [-10, s * 4, 0], brazoI: [.22, -.85, -s * 1.05], anteI: [.03, .15 - s * .55, 1], brazoD: [-.22, -.85, s * 1.05], anteD: [-.03, .15 + s * .55, 1], puno: 70 }; } },
   agacharse: { f: t => ({ ...AGACHADO, torso: [28 + sin(t * 2), 0, 0], manoI: [.16, 1.0, .36], manoD: [-.16, 1.0, .36] }) },
   andar_agachado: { paso: 1, f: (t, e) => { const g = e.fase * 2 * PI, s = sin(g); return { musloI: [.1, -.8, .65 + s * .4], piernaI: [.05, -1, -.65 + s * .3 - max(0, cos(g)) * .4], musloD: [-.1, -.8, .65 - s * .4], piernaD: [-.05, -1, -.65 - s * .3 - max(0, -cos(g)) * .4], torso: [30, 0, 0], cabeza: [-24, 0, 0], manoI: [.2, 1.02, .32], manoD: [-.2, 1.02, .32] }; } },
   apuntar: { torso: 1, f: (t, e) => ({ ...MIRA, torso: [-e.cab, 0, 0] }) },
@@ -33,6 +39,11 @@ export const CATALOGO = {
   recargar: { torso: 1, dur: 1.6, f: t => claves([[0, { ...MIRA, torso: [0, 0, 0], cabeza: [0, 0, 0] }], [.35, { ...MIRA, manoD: [-.1, 1.28, .33], manoI: [.2, .95, .1], torso: [4, 0, 0], cabeza: [18, 0, 0] }], [.85, { ...MIRA, manoD: [-.1, 1.28, .33], manoI: [-.06, 1.2, .3], torso: [4, 0, 0], cabeza: [18, 0, 0] }], [1.15, { ...MIRA, manoD: [-.08, 1.34, .36], manoI: [-.05, 1.4, .34], torso: [2, 0, 0], cabeza: [10, 0, 0] }], [1.6, { ...MIRA, torso: [0, 0, 0], cabeza: [0, 0, 0] }]], t) },
   impacto: { torso: 1, dur: .5, f: t => { const k = sin(sierra(t, .5) * PI); return { torso: [-16 * k, 24 * k, 8 * k], cabeza: [12 * k, 0, 0], manoI: [.08, 1.15, .25], manoD: [-.35, 1.0, .05] }; } },
   caer_herido: { dur: 1.7, f: t => claves([[0, { ...EN_PIE, alto: 1, ...BAJAS }], [.6, { ...EN_PIE, musloI: [.1, -1, .25], piernaI: [.1, -.1, -1], musloD: [-.1, -1, .2], piernaD: [-.1, -.1, -1], torso: [22, 8, 0], cabeza: [15, 0, 0], alto: .52, ...BAJAS, manoI: [.0, 1.1, .2] }], [1.35, { ...EN_PIE, raiz: [82, 25, 0], musloI: [.15, -1, .2], piernaI: [.1, -1, -.3], torso: [4, 0, 4], cabeza: [-8, 35, 0], alto: .13, mueve: [0, 0, .5], ...BAJAS, manoI: [.35, 1.35, .05], manoD: [-.4, 1.1, .02] }], [1.7, { ...EN_PIE, raiz: [86, 25, 0], musloI: [.15, -1, .15], piernaI: [.1, -1, -.2], torso: [2, 0, 4], cabeza: [-4, 40, 0], alto: .12, mueve: [0, 0, .52], ...BAJAS, manoI: [.35, 1.35, .03], manoD: [-.4, 1.1, .02] }]], t) },
+  encender: { torso: 1, dur: 3.4, f: t => claves([[0, F0], [.5, { ...F0, manoD: BOLSILLO_D, puno: 50 }], [1.1, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], manoI: BOLSILLO_I, puno: 45 }],
+    [1.6, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], manoI: MECHERO, codoI: [.45, -1, .15], puno: 45, cabeza: [8, 0, 0] }], [2.4, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], manoI: MECHERO, codoI: [.45, -1, .15], puno: 45, cabeza: [8, 0, 0] }],
+    [2.9, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], puno: 40 }], [3.4, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }]], t) },
+  calada: { torso: 1, dur: 2.3, f: t => claves([[0, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }], [.6, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], puno: 40 }],
+    [1.4, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], puno: 40, cabeza: [4, 0, 0] }], [2, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }], [2.3, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }]], t) },
   rendirse: { f: t => ({ manoI: [.34, 1.78, .08], manoD: [-.34, 1.78, .08], codoI: [1, -.3, .1], codoD: [-1, -.3, .1], giroI: 60, giroD: -60, puno: 4, torso: [sin(t * 2), 0, 0], cabeza: [6, 0, 0] }) },
   esposado: { dur: 1.6, f: t => claves([[0, { ...EN_PIE, manoI: [.34, 1.78, .08], manoD: [-.34, 1.78, .08], codoI: [1, -.3, .1], codoD: [-1, -.3, .1], puno: 4 }], [.7, { ...EN_PIE, manoI: [.45, 1.15, -.1], manoD: [-.34, 1.7, .05], codoI: [1, 0, -.8], codoD: [-1, -.3, .1], puno: 15 }], [1.6, { ...EN_PIE, torso: [12, 0, 0], cabeza: [20, 0, 0], ...ATRAS }]], t) },
   sentado_coche: { f: t => ({ ...SENTADO, ...ATRAS, torso: [4, 0, sin(t * 1.3) * 2], cabeza: [14, sin(t * .4) * 22, 0] }) },

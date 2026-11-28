@@ -6,7 +6,7 @@ export function cumple(c, e) { // e: {marcas, confianza, dinero, estrellas}
   return (!c.marca || !!e.marcas[c.marca]) && (!c.sinMarca || !e.marcas[c.sinMarca]) && (c.confianzaMin == null || e.confianza >= c.confianzaMin) && (c.confianzaMax == null || e.confianza <= c.confianzaMax) && (c.dineroMin == null || e.dinero >= c.dineroMin) && (c.estrellasMax == null || e.estrellas <= c.estrellasMax);
 }
 // Destinos posibles de un paso
-export const salidas = (n) => n.tipo === 'decision' ? n.opciones.map(o => o.sig) : n.tipo === 'si' ? [n.sig, n.sino] : n.tipo === 'vender' ? [n.sig, n.fallo] : n.tipo === 'fin' || n.tipo === 'final' ? [] : [n.sig];
+export const salidas = (n) => n.tipo === 'decision' ? n.opciones.map(o => o.sig) : n.tipo === 'si' ? [n.sig, n.sino] : n.tipo === 'vender' || (n.tipo === 'ir' && n.fallo) ? [n.sig, n.fallo] : n.tipo === 'fin' || n.tipo === 'final' ? [] : [n.sig];
 export function valida(m) {
   const E = (t) => { throw new Error(`Misión ${m.id}: ${t}`); };
   if (!m.pasos?.[m.inicio]) E('falta el paso inicial');
@@ -32,7 +32,7 @@ export class Misiones {
       let sig = n.sig;
       if (n.tipo === 'si') sig = cumple(n.cond, this.estado()) ? n.sig : n.sino;
       else if (n.tipo === 'decision') { const o = await this.mundo.decision({ ...n, id: m.id + '.' + id }); sig = n.opciones.find(q => q.id === o.id).sig; }
-      else { const r = await this.mundo[n.tipo](n, m); if (n.tipo === 'vender') sig = r ? n.sig : n.fallo; }
+      else { const r = await this.mundo[n.tipo](n, m); if (n.tipo === 'vender' || (n.tipo === 'ir' && n.fallo)) sig = r ? n.sig : n.fallo; }
       if (tk !== this.token) throw new Cancelada();
       if (n.tipo === 'fin') { this.activa = null; return { resultado: n.resultado, paso: id }; }
       if (n.tipo === 'final') { this.activa = null; return { final: n.final, paso: id }; }

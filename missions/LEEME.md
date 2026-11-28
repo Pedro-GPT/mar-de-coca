@@ -9,7 +9,7 @@ Cada misión es un grafo: `inicio` y `pasos`. Todo paso lleva `tipo` y, salvo `f
 | llamada / mensaje | lineas / quien, texto, dur |
 | escena | escena (de scenes/datos), vars |
 | decision | texto, segundos, opciones [{id, texto, resumen, peor, efectos, sig}] (2-4, una `peor`) |
-| ir | objetivo, punto [x,z], radio, aPie, enCoche, sinPolicia |
+| ir | objetivo, punto [x,z], radio, aPie, enCoche, sinPolicia; seg + fallo: tiempo límite |
 | interactuar / mantener | objetivo, punto, radio, accion / + seg |
 | esperar / perder | seg / (hasta 0 estrellas) |
 | vender | n, precio, sitios, objetivo, sig, fallo |
@@ -21,3 +21,6 @@ Cada misión es un grafo: `inicio` y `pasos`. Todo paso lleva `tipo` y, salvo `f
 | final | final (clave de `finales`), escena |
 
 `node tests/fase5.mjs` comprueba que todas las ramas terminan y que no hay pasos sueltos.
+
+
+Misiones opcionales: `secundarias/` (en la ciudad) y `carcel/` (en Cala Negra). Llevan `libre: true` y `punto` [x, z] (dónde se empiezan); las de la cárcel, `carcel: true`, coordenadas de la cárcel (x ≈ 2100) y solo `mensaje` (no `dialogo`). Efecto extra: `condena` (s de cárcel, + o −). `tests/fase9.mjs` las recorre.

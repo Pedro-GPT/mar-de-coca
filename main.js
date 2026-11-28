@@ -20,6 +20,9 @@ import { Hud } from './ui/hud.js';
 import { Menu, pantallaTienda } from './ui/menu.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
 import { Calle } from './systems/calle.js';
+import { Robo } from './systems/roboCasa.js';
+import { CarcelJuego } from './systems/carcelJuego.js';
+import { valida } from './systems/misiones.js';
 import { texto as textoCarnet, pendientes, retira } from './systems/carnet.js';
 import { atraco, dificultad, PUERTA_BANCO } from './systems/atraco.js';
 import { CALIDADES, leeOpciones, guardaOpciones, guarda, carga, borra, nueva, aplica } from './systems/guardado.js';
@@ -52,7 +55,7 @@ async function arranca() {
   const partida = new Partida(guardado), sonido = new Sonido(), ui = new UiCine(), cine = new Cine({ escena, cielo, ren, cam3, luz, sol, ciudad, coches, jug, ley, peatones, trafico, mod, partida, sonido, ui });
   jug.sonido = ley.sonido = peatones.sonido = sonido;
   let decision = null, pantalla = false; const control = { x: -80, z: 108 };
-  const decide = (def) => new Promise(r => { decision = new Decision(def, (o, porTiempo) => { decision = null; ui.decision(null); partida.decisiones.push({ decision: def.id, opcion: o.id, resumen: o.resumen || o.texto, porTiempo }); partida.aplica(o.efectos, { jug, ley }); r(o); }); });
+  const decide = (def) => new Promise(r => { decision = new Decision(def, (o, porTiempo) => { decision = null; ui.decision(null); partida.decisiones.push({ decision: def.id, opcion: o.id, resumen: o.resumen || o.texto, porTiempo }); partida.aplica(o.efectos, { jug, ley, carcel: mm.mundo.carcel }); r(o); }); });
   const conPantalla = async (p) => { pantalla = true; en.suelta(); const r = await p; pantalla = false; vuelve(); return r; };
   const vuelve = () => { en.suelta(); ultimo = 0; juega(); };
   async function desenlace(t) {
@@ -61,8 +64,9 @@ async function arranca() {
     const sigue = () => { mm.despeja(); const f = mis.foto; if (enMision && f) { partida.marcas = { ...f.marcas }; partida.confianza = Math.max(0, f.confianza - 3); partida.decisiones.length = f.n; } else autoguarda(); campanaDesde(partida.siguiente, enMision ? mis.control || m.inicio : null); }; const hist = { ...ley.b.historial };
     if (t === 'detenido') {
       await cine.pon('arresto', { rendido: ley.fin?.rendido }); const { r, c } = await conPantalla(ui.condena(hist, jug.dinero, jug.inv.abogado));
-      let m2; if (r === 'abogado') { jug.dinero -= c.abogado; jug.inv.abogado = false; m2 = `El abogado rebaja la condena a ${texto(c.conAbogado)}. Conservas tus cosas.`; } else { const q = Math.round(jug.dinero * .3); jug.dinero -= q; jug.sinBalas(); m2 = `Pierdes ${q} € y la munición.`; }
-      ley.limpia(control); ley.di(m2); sigue();
+      let m2; if (r === 'abogado') { jug.dinero -= c.abogado; jug.inv.abogado = false; m2 = `El abogado rebaja la condena a ${texto(c.conAbogado)}. Conservas tus cosas.`; ley.limpia(control); }
+      else { jug.sinBalas(); ley.limpia(control); const modo = await carcel.cumplir(c.meses); m2 = modo === 'fuga' ? 'Te has fugado de Cala Negra. Te buscan.' : 'Sales de Cala Negra. Te quitaron la munición al entrar.'; if (modo === 'fuga') { mm.poner({ estrellas: 4 }); ley.b.delito('fuga', jug); } }
+      ley.di(m2); sigue();
     } else { await cine.pon('abatido'); const q = Math.round(jug.dinero * .2); jug.dinero -= q; ley.limpia(control); ley.di(`Pierdes ${q} €.`); sigue(); }
   }
   // ---- Campaña ----
@@ -95,7 +99,27 @@ async function arranca() {
     if (ley.b.estrellas) { j.aviso = 'Con la policía detrás no puedes atracar el banco'; return true; }
     const n = partida.atracos || 0; j.aviso = 'E: atracar el banco · ' + (n ? `${n + 1}.º atraco: más vigilancia` : 'el primero'); if (en.pulsada('KeyE')) atracoLibre(); return true;
   };
-  ley.interaccion = (j, en) => calle.interaccion(j, en, !mis.activa) || banco(j, en) || deAntes(j, en);
+  const robo = new Robo({ escena, D: cine.D, jug, ley, mm, sonido });
+  const carcel = new CarcelJuego({ escena, mod, ciudad, jug, ley, mm, sonido }); carcel.soldado = per.url.startsWith('http'); mm.mundo.carcel = carcel;
+  // Misiones secundarias (en la ciudad) y de la cárcel: opcionales, se empiezan en su círculo con E
+  const cargaLista = async (d) => (await Promise.all((await (await fetch(d + 'indice.json')).json()).map(f => fetch(d + f).then(r => r.json())))).map(valida);
+  const libres = [...await cargaLista('missions/secundarias/'), ...await cargaLista('missions/carcel/')];
+  for (const m of libres) { m.aro = new THREE.Mesh(new THREE.TorusGeometry(1, .07, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: m.carcel ? 0xf4f4f4 : 0xffd23f })); m.aro.position.set(m.punto[0], .25, m.punto[1]); escena.add(m.aro); }
+  const hecha = (m) => partida.secundarias[m.id] === 'limpio' && m.id !== 'c_tabaco'; // si sale mal se puede repetir; el tabaco, siempre
+  const disponible = (m) => !hecha(m) && (m.carcel ? carcel.activa : !carcel.activa);
+  const misionLibre = (j, en) => {
+    if (mis.activa || j.modo !== 'pie') return false; const m = libres.find(m => disponible(m) && Math.hypot(j.x - m.punto[0], j.z - m.punto[1]) < 2.2); if (!m) return false;
+    if (ley.b.estrellas && !carcel.activa) { j.aviso = 'Con la policía detrás nadie quiere hablar contigo'; return true; }
+    j.aviso = `E: ${m.carcel ? 'misión de la cárcel' : 'misión secundaria'} «${m.titulo}»`; if (en.pulsada('KeyE')) correLibre(m); return true;
+  };
+  async function correLibre(m) {
+    mis.corta(); if (!mm.int) mm.despeja(); else { for (const p of mm.banda) p.quita(); mm.rivales = []; mm.companeros = []; } mis.control = null; hud.cartel(m.titulo, m.carcel ? 'Misión de la cárcel' : 'Misión secundaria (opcional)', 4);
+    let r; try { r = await mis.corre(m); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error de la misión: ' + e.message); } return; }
+    partida.secundarias[m.id] = r.resultado; sonido.pon('logro'); hud.cartel(r.resultado === 'limpio' ? 'Misión completada' : 'Misión terminada', m.titulo, 5);
+    if (partida.marcas.fugado) { delete partida.marcas.fugado; carcel.salir('fuga'); return; }
+    if (!carcel.activa) { autoguarda(); campanaDesde(partida.siguiente); }
+  }
+  ley.interaccion = (j, en) => misionLibre(j, en) || robo.interaccion(j, en, !mis.activa) || calle.interaccion(j, en, !mis.activa) || banco(j, en) || deAntes(j, en);
   async function atracoLibre() {
     const n = partida.atracos || 0, d = dificultad(n); partida.atracos = n + 1; // cuenta al entrar: cada intento sube la dificultad
     mis.corta(); mm.despeja(); mis.control = null; hud.cartel('Atraco al banco', n ? `${n + 1}.º · ${d.guardias} guardia${d.guardias > 1 ? 's' : ''}` : 'El primero', 4);
@@ -115,7 +139,7 @@ async function arranca() {
   }
   // ---- Partida guardada, opciones y tiendas ----
   let prueba = false; const LIM = { misiones: lista.length, armas: Object.keys(ARMAS), ropas: PRENDAS.length, coches: Object.keys(COCHES) };
-  const autoguarda = () => { if (prueba || mis.activa) return; if (guarda(guardado, partida, jug)) ley.di('Partida guardada.'); else ley.di('No se ha podido guardar.'); };
+  const autoguarda = () => { if (prueba || mis.activa || carcel.activa) return; if (guarda(guardado, partida, jug)) ley.di('Partida guardada.'); else ley.di('No se ha podido guardar.'); };
   const pon = (g) => { aplica(g, partida, jug); Object.assign(control, g.siguiente ? { x: 30, z: 214 } : { x: -80, z: 108 }); ley.limpia(control); const c = g.inv.coches.at(-1); if (c) sacaCoche(c, 24, 204.6); };
   function sacaCoche(id, x, z) {
     const f = COCHES[id]; for (const o of coches.filter(o => o.propio && o !== jug.coche)) { coches.splice(coches.indexOf(o), 1); o.quita(); }
@@ -151,6 +175,7 @@ async function arranca() {
   const PRUEBAS = {
     'Arresto (rendido)': () => { Object.assign(ley.b.historial, { robo: 2, agredirPolicia: 1 }); ley.fin = { t: 'detenido', s: 0, rendido: true }; return desenlace('detenido'); },
     'Arresto (derribado)': () => { Object.assign(ley.b.historial, { disparo: 3, matarPolicia: 1 }); ley.fin = { t: 'detenido', s: 0, rendido: false }; return desenlace('detenido'); },
+    'Cárcel': async () => { const modo = await carcel.cumplir(40); ley.di(modo === 'fuga' ? 'Te has fugado.' : 'Condena cumplida.'); },
     'Abatido': () => desenlace('abatido'), 'Ejecución': () => ejecuta('Salvatierra descubrió que le traicionabas.'),
     'Éxito': () => cine.pon('exito', { jefe: 'Salvatierra', reaccion: 'Limpio y sin ruido. Así me gusta.', parte: '1.200' }),
     'Decisión': async () => { const o = await decide(await fetch('scenes/datos/decision_prueba.json').then(r => r.json())); ley.di('Elegiste: ' + o.texto + ' · confianza ' + partida.confianza); },
@@ -171,7 +196,8 @@ async function arranca() {
 
   function simula(dt, lento) { if (lento) en.suelta();
     if (en.pulsada('KeyV')) jug.alternaVisor();
-    cam.raton(en.mx, en.my); calle.paso(dt); vigilaAccidentes(dt); jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
+    cam.raton(en.mx, en.my); calle.paso(dt); robo.paso(dt); vigilaAccidentes(dt); carcel.paso(dt, cam3.position, cuadro); if (carcel.activa && !mis.activa) mm.objetivo = `Cala Negra · te quedan ${carcel.condena.texto} de condena · círculos blancos: misiones`;
+    for (const m of libres) { const v = disponible(m) && !mis.activa; m.aro.visible = v; if (v) m.aro.rotation.y += dt; } jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
     if (!mm.int) { trafico.paso(dt, jug, ley.personas); peatones.paso(dt, jug, ley); } ley.paso(dt, cam); mm.paso(dt);
     for (const p of ley.personas) if (p.activa) p.dibuja(dt, ciudad, cam3.position, cuadro);
     for (const c of coches) { c.g.visible = Math.hypot(c.x - jug.x, c.z - jug.z) < 260; if (c !== jug.coche && !c.trafico && !(ley.patrullas.includes(c) && !c.control)) { if (Math.hypot(c.vx, c.vz) > .05) c.paso(dt, { gas: 0, dir: 0, mano: true }, ciudad, coches); else c.pinta(dt); } }
@@ -179,7 +205,7 @@ async function arranca() {
     cam.paso(dt, { x: jug.x, y: jug.y, z: jug.z }, enCoche ? { alto: 1.5, dist: 6.2 + v * .04, lado: 0, fov: 62 + v * .35 } : jug.mirando ? { alto: jug.agachado ? 1.15 : 1.55, dist: jug.esp.zoom ? .9 : 1.6, lado: .58, fov: jug.esp.zoom || 48 } : { alto: jug.agachado ? 1.15 : 1.5, dist: jug.visor != null ? 3.6 : 2.9, lado: jug.visor != null ? 0 : .42, fov: 60 });
     luz.target.position.set(jug.x, 0, jug.z); luz.position.copy(luz.target.position).addScaledVector(sol, 160); cielo.position.copy(cam3.position);
     $('visor').hidden = jug.visor == null; if (jug.visor != null) $('visor').textContent = `← ${jug.nombres[jug.visor]} (${jug.visor + 1}/${jug.nombres.length}) →  ·  V: salir`;
-    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}` + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, confianza: partida.confianza, carnet: textoCarnet(jug), puntos: jug.puntos, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
+    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}` + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : '') + (jug.inv.botin?.length ? ` · ${jug.inv.botin.length} robados` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, lugar: mm.int === 'casa' ? 'Casa ajena' : mm.int === 'prision' ? 'Cárcel de Cala Negra' : null, marcas: libres.filter(m => m.aro.visible).map(m => ({ x: m.punto[0], z: m.punto[1], color: m.carcel ? '#f4f4f4' : '#ffd23f' })), confianza: partida.confianza, carnet: textoCarnet(jug), puntos: jug.puntos, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
     en.finFotograma();
   }
   function avanza(dt) {
@@ -200,7 +226,7 @@ async function arranca() {
     c.getContext('2d').drawImage(lienzo, (W - ancho) / 2, (H - alto) / 2, ancho, alto, 0, 0, c.width, c.height); fotoCarnet = c.toDataURL('image/jpeg', .85);
     escena.background = antes.fondo; escena.fog = antes.niebla; Object.assign(cam3, { far: antes.far, fov: antes.fov }); cam3.updateProjectionMatrix();
   } catch (e) { console.warn('Sin foto de carnet:', e); }
-  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
+  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, robo, carcel, libres, correLibre, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
   alCambiar(); menuInicio(); addEventListener('storage', () => { if (!empezada) menuInicio(); });
   ren.setAnimationLoop(t => { const dt = Math.min(.05, (t - ultimo) / 1000 || .016); if (ultimo) fps += (1000 / (t - ultimo) - fps) * .05; ultimo = t; if (!pausa) avanza(dt); suena(dt); ren.render(escena, cam3); });
 }

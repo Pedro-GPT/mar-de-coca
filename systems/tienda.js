@@ -1,6 +1,7 @@
 // Tiendas: catálogo, precios y compras. Sin Three.js.
 import { condena } from './partida.js';
 import { CARNET } from './carnet.js';
+import { valorBotin } from './robo.js';
 // dano/cabeza: vida que quita; cad: segundos entre disparos; cap: cargador; auto: dispara manteniendo el botón; disp: dispersión
 // perdigones: balas por disparo (escopeta); zoom: campo de visión al apuntar; negro: solo en el mercado negro
 export const ARMAS = {
@@ -30,7 +31,8 @@ export function catalogo(tipo, j, historial = {}) {
   if (tipo === 'armas' || tipo === 'negro') {
     for (const k in ARMAS) { const a = ARMAS[k]; if (!a.negro !== (tipo === 'armas')) continue; const mia = j.inv.armas.includes(k); pon(k, a.nombre, `${a.texto || 'La de siempre'} · cargador de ${a.cap}`, mia ? 0 : a.precio, !mia ? 'comprar' : j.armaId === k ? 'puesto' : 'usar'); }
     pon('balas', 'Munición (+24)', `Llevas ${j.reserva} de reserva`, 40);
-    if (tipo === 'negro') { const n = j.inv.paquetes || 0; pon('paquetes', `Mercancía (${PAQUETES.lote} paquetes)`, n ? `Llevas ${n}. Véndelos a la gente por la calle` : 'Para vender a la gente por la calle', PAQUETES.precio, n + PAQUETES.lote > PAQUETES.max ? 'puesto' : 'comprar'); return l; }
+    if (tipo === 'negro') { const b = j.inv.botin || []; l.push({ id: 'botin', nombre: 'Vender lo robado', texto: b.length ? b.map(o => o.nombre.replace(/^(el|la) /, '')).join(', ') : 'No llevas nada robado', precio: valorBotin(b), accion: 'vender', puede: b.length > 0 });
+      const n = j.inv.paquetes || 0; pon('paquetes', `Mercancía (${PAQUETES.lote} paquetes)`, n ? `Llevas ${n}. Véndelos a la gente por la calle` : 'Para vender a la gente por la calle', PAQUETES.precio, n + PAQUETES.lote > PAQUETES.max ? 'puesto' : 'comprar'); return l; }
     pon('chaleco', 'Chaleco antibalas', j.chaleco ? `Te queda un ${Math.round(j.chaleco)} %` : 'Para más de la mitad de cada bala', 300, j.chaleco >= 100 ? 'puesto' : 'comprar');
     pon('silenciador', 'Silenciador', 'Los disparos se oyen a 14 m en vez de a 45', 500, j.inv.silenciador ? 'puesto' : 'comprar');
   } else if (tipo === 'coches') for (const k in COCHES) { const c = COCHES[k], mio = j.inv.coches.includes(k); pon(k, c.nombre, c.texto + (mio ? ' · te lo sacan a la puerta' : ''), mio ? 0 : c.precio, mio ? 'usar' : 'comprar'); }
@@ -49,6 +51,7 @@ export function catalogo(tipo, j, historial = {}) {
 export function compra(tipo, id, j, historial = {}) {
   const a = catalogo(tipo, j, historial).find(q => q.id === id); if (!a) return { ok: false, msg: 'No existe' };
   if (a.accion === 'puesto') return { ok: false, msg: 'Ya lo tienes' }; if (!a.puede) return { ok: false, msg: 'No te llega el dinero' };
+  if (a.accion === 'vender') { if (!a.puede) return { ok: false, msg: 'No llevas nada que vender' }; j.dinero += a.precio; j.inv.botin = []; return { ok: true, msg: `Vendido por ${a.precio} €` }; }
   if (a.accion === 'comprar') j.dinero -= a.precio;
   if (tipo === 'autoescuela') { j.puntos = id === 'nuevo' ? CARNET.nuevo.puntos : Math.min(CARNET.max, (j.puntos ?? 0) + CARNET.curso.puntos); return { ok: true, msg: `Carnet con ${j.puntos} puntos` }; }
   if (tipo === 'estanco') { j.inv.tabaco = (j.inv.tabaco || 0) + TABACO.cajetilla; return { ok: true, msg: 'Cajetilla comprada. T: fumar' }; }

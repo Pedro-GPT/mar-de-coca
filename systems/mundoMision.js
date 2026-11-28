@@ -23,7 +23,7 @@ export class MundoMision {
     return m;
   }
   _libre() { const p = this.banda.find(q => !q.activa); if (!p) throw new Error('No quedan personajes de misión'); p.modo = null; return p; }
-  despeja() { for (const p of this.banda) p.quita(); this.companeros = []; this.rivales = []; this.gente = []; if (this.int) this._fuera(); }
+  despeja() { for (const p of this.banda) p.quita(); this.companeros = []; this.rivales = []; this.gente = []; if (this.int && this.int !== 'prision') this._fuera(); } // de la cárcel solo se sale al cumplir o al fugarse
   paso(dt) {
     this.dt = dt; const j = this.jug;
     if (this.punto) { this.haz.visible = !this.int || this.punto[0] > 1000; this.haz.position.set(this.punto[0], 0, this.punto[1]); const r = Math.max(1.2, Math.min(6, this.radio || 2)); this.haz.scale.set(r, this.int ? .08 : 1, r); this.haz.rotation.y += dt; } else this.haz.visible = false;
@@ -40,7 +40,12 @@ export class MundoMision {
   async llamada(n) { this.sonido.pon('telefono'); for (const [quien, texto] of n.lineas) { const t = 1.6 + texto.length * .05; this.msg = { quien: '📞 ' + quien, texto, t }; let q = 0; await this.hasta(dt => (q += dt) > t); } }
   async mensaje(n) { this.sonido.pon('mensaje'); this.msg = { quien: n.quien || 'Ayuda', texto: n.texto, t: n.dur || 7 }; }
   decision(n) { return this.decide(n); }
-  async ir(n) { this._marca(n); await this.hasta(() => Math.hypot(this.jug.x - n.punto[0], this.jug.z - n.punto[1]) < (n.radio || 4) && ['pie', 'coche'].includes(this.jug.modo) && (!n.sinPolicia || !this.estrellas) && (!n.aPie || this.jug.modo === 'pie') && (!n.enCoche || this.jug.modo === 'coche')); this._fin(); }
+  // Con n.seg hay tiempo límite: devuelve false si no llegas a tiempo (el motor sigue por n.fallo)
+  async ir(n) {
+    this._marca(n); let t = 0;
+    const r = await this.hasta(dt => { t += dt; if (n.seg) { this.objetivo = `${n.objetivo} · ${Math.max(0, Math.ceil(n.seg - t))} s`; if (t > n.seg) return 'tarde'; } return Math.hypot(this.jug.x - n.punto[0], this.jug.z - n.punto[1]) < (n.radio || 4) && ['pie', 'coche'].includes(this.jug.modo) && (!n.sinPolicia || !this.estrellas) && (!n.aPie || this.jug.modo === 'pie') && (!n.enCoche || this.jug.modo === 'coche') && 'si'; });
+    this._fin(); return r === 'si';
+  }
   async interactuar(n) { this._marca(n); this.radio = n.radio || 1.6; this.e = { punto: n.punto, radio: n.radio || 2, accion: n.accion || 'continuar' }; await this.hasta(() => this.e.pulsado); this._fin(); }
   // Quedarse en un punto unos segundos (caja fuerte…). Si te alejas, baja despacio
   async mantener(n) { this._marca(n); this.radio = n.radio || 1.6; let t = 0; await this.hasta(dt => { const d = Math.hypot(this.jug.x - n.punto[0], this.jug.z - n.punto[1]) < (n.radio || 2); t = Math.max(0, t + (d ? dt : -dt * .5)); this.progreso = t / n.seg; if (d) this.jug.aviso = n.accion || ''; return t >= n.seg; }); this._fin(); }

@@ -74,6 +74,7 @@ export class Sonido {
     else if (id === 'disparo_escopeta') { R(.7, 1500, 1.3); R(2.4, 300, .9); T(70, .4, 1.1, 'sine', 0, 28); }
     else if (id === 'disparo_fusil') { R(.25, 2800, .9); R(.7, 600, .4); T(130, .16, .7, 'sine', 0, 45); }
     else if (id === 'disparo_rifle') { R(.9, 2200, 1.3); R(3, 260, .8); T(85, .5, 1.1, 'sine', 0, 25); R(1.2, 900, .25, 'lowpass', .35); }
+    else if (id === 'alarma') { for (let k = 0; k < 6; k++) T(k % 2 ? 1400 : 1900, .22, .28, 'square', k * .25); }
     else if (id === 'mechero') { R(.04, 5000, .25, 'highpass'); R(.05, 4200, .2, 'highpass', .12); R(.5, 900, .06, 'bandpass', .15); }
     else if (id === 'calada') R(1.1, 1300, .05, 'bandpass');
     else if (id === 'disparo_silenciado') { R(.12, 1500, .3, 'bandpass'); T(180, .06, .15, 'sine', 0, 80); }

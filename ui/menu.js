@@ -25,7 +25,7 @@ export function pantallaTienda(titulo, dinero, lista, compra) {
     const pinta = () => {
       p.replaceChildren(hace('h2', '', titulo), hace('p', 'bolsa', dinero().toLocaleString('es-ES') + ' €')); const t = hace('section', 'tienda');
       for (const a of lista()) {
-        const f = hace('article'), x = hace('span'); x.append(hace('b', '', a.nombre), hace('i', '', a.texto)); const b = hace('button', '', a.accion === 'puesto' ? '✓' : a.accion === 'usar' ? 'Usar' : a.precio.toLocaleString('es-ES') + ' €');
+        const f = hace('article'), x = hace('span'); x.append(hace('b', '', a.nombre), hace('i', '', a.texto)); const b = hace('button', '', a.accion === 'puesto' ? '✓' : a.accion === 'usar' ? 'Usar' : a.accion === 'vender' ? '+' + a.precio.toLocaleString('es-ES') + ' €' : a.precio.toLocaleString('es-ES') + ' €');
         b.disabled = !a.puede; b.onclick = () => { msg = compra(a.id).msg; pinta(); }; f.append(x, b); t.append(f);
       }
       const s = hace('button', '', 'Salir'); s.onclick = cierra; const d = hace('div'); d.append(s); p.append(t, hace('p', 'bolsa', msg || ' '), d);
