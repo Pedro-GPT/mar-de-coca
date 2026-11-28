@@ -20,7 +20,7 @@ import { Hud } from './ui/hud.js';
 import { Menu, pantallaTienda } from './ui/menu.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
 import { Calle } from './systems/calle.js';
-import { texto as textoCarnet } from './systems/carnet.js';
+import { texto as textoCarnet, pendientes, retira } from './systems/carnet.js';
 import { atraco, dificultad, PUERTA_BANCO } from './systems/atraco.js';
 import { CALIDADES, leeOpciones, guardaOpciones, guarda, carga, borra, nueva, aplica } from './systems/guardado.js';
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search);
@@ -102,6 +102,17 @@ async function arranca() {
     try { await mis.corre(atraco(n)); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del atraco: ' + e.message); } return; }
     hud.cartel('Atraco completado', `Botín: ${d.pago.toLocaleString('es-ES')} €`, 6); sonido.pon('logro'); autoguarda(); campanaDesde(partida.siguiente);
   }
+  // ---- Accidentes: cuando estás libre (sin misión ni persecución) viene la policía, te lleva a comisaría y allí te quitan los puntos ----
+  let tAtestado = 0, enAtestado = false;
+  const libre = () => !mis.activa && !ley.b.estrellas && !mm.int && !cine.activo && !decision && !pantalla && (jug.modo === 'pie' || jug.modo === 'coche') && jug.visor == null;
+  const vigilaAccidentes = (dt) => { if (!pendientes(jug) || enAtestado || !libre()) { tAtestado = 0; return; } if ((tAtestado += dt) > 4) atestado().catch(e => { console.error(e); enAtestado = false; }); };
+  async function atestado() {
+    enAtestado = true; tAtestado = 0;
+    if (jug.coche) { const c = jug.coche, p = c.punto(1.42, -.1); c.vx = c.vz = c.v = 0; c.ocupado = false; jug.coche = null; jug.x = p.x; jug.z = p.z; } jug.modo = 'pie'; jug.vel = 0; jug.cigarro = 0;
+    await cine.pon('atestado'); const r = retira(jug); await conPantalla(ui.carnet(jug.puntos, r));
+    Object.assign(jug, { x: 80, z: 104, y: .15, th: 0, modo: 'pie', vel: 0 }); cam.foco.set(80, 1.5, 104); cam.yaw = Math.PI;
+    autoguarda(); ley.di(r.despues > 0 ? `Atestado firmado: te quedan ${r.despues} puntos.` : 'Atestado firmado: te han retirado el carnet.'); enAtestado = false;
+  }
   // ---- Partida guardada, opciones y tiendas ----
   let prueba = false; const LIM = { misiones: lista.length, armas: Object.keys(ARMAS), ropas: PRENDAS.length, coches: Object.keys(COCHES) };
   const autoguarda = () => { if (prueba || mis.activa) return; if (guarda(guardado, partida, jug)) ley.di('Partida guardada.'); else ley.di('No se ha podido guardar.'); };
@@ -132,7 +143,7 @@ async function arranca() {
     if (g) b.push([`Continuar · misión ${g.siguiente + 1}: ${lista[g.siguiente].titulo}`, () => empieza(g)]);
     b.push(['Nueva partida', () => { borra(guardado); empieza(nueva()); }, g && '¿Borrar la guardada? Pulsa otra vez']); menu.pinta(per.url.startsWith('http') ? 'Personaje provisional' : per.url, b);
   };
-  const menuPausa = () => menu.pinta('Pausa', [['Seguir jugando', () => juega()], ['Salir al menú', () => location.reload(), 'Se pierde la misión en curso. Pulsa otra vez']]);
+  const menuPausa = () => menu.pinta('Pausa', [['Seguir jugando', () => juega()], ['Ver mi carnet', async () => { $('portada').hidden = true; await ui.carnet(jug.puntos); $('portada').hidden = false; }], ['Salir al menú', () => location.reload(), 'Se pierde la misión en curso. Pulsa otra vez']]);
   // El punto de control guarda también dónde estabas
   Object.defineProperty(mis, 'control', { get() { return this._c; }, set(v) { this._c = v; if (v && jug.x < 1000) Object.assign(control, { x: jug.x, z: jug.z }); this.foto = { marcas: { ...partida.marcas }, confianza: partida.confianza, dinero: jug.dinero, n: partida.decisiones.length }; } });
   const ejecuta = async (motivo, jefe = 'Salvatierra') => { await cine.pon('ejecucion', { jefe }); await conPantalla(ui.fin(motivo, partida.decisiones)); ley.limpia(control); };
@@ -160,7 +171,7 @@ async function arranca() {
 
   function simula(dt, lento) { if (lento) en.suelta();
     if (en.pulsada('KeyV')) jug.alternaVisor();
-    cam.raton(en.mx, en.my); calle.paso(dt); jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
+    cam.raton(en.mx, en.my); calle.paso(dt); vigilaAccidentes(dt); jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
     if (!mm.int) { trafico.paso(dt, jug, ley.personas); peatones.paso(dt, jug, ley); } ley.paso(dt, cam); mm.paso(dt);
     for (const p of ley.personas) if (p.activa) p.dibuja(dt, ciudad, cam3.position, cuadro);
     for (const c of coches) { c.g.visible = Math.hypot(c.x - jug.x, c.z - jug.z) < 260; if (c !== jug.coche && !c.trafico && !(ley.patrullas.includes(c) && !c.control)) { if (Math.hypot(c.vx, c.vz) > .05) c.paso(dt, { gas: 0, dir: 0, mano: true }, ciudad, coches); else c.pinta(dt); } }
@@ -179,7 +190,7 @@ async function arranca() {
   }
   const suena = (dt) => sonido.paso(dt, pausa || pantalla || cine.activo ? null : { jug, yaw: cam.yaw, patrullas: ley.patrullas.filter(c => !c.control || Math.hypot(c.x - jug.x, c.z - jug.z) < 60), trafico: trafico.l, heli: ley.heli.visible ? ley.heli.position : null, peatones: peatones.l, estrellas: ley.b.estrellas, visto: ley.visto > 0, combate: mm.rivales.some(p => p.viva && p.modo === 'rival'), dentro: !!mm.int });
   simula(.016);
-  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url }; // para pruebas
+  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url }; // para pruebas
   alCambiar(); menuInicio(); addEventListener('storage', () => { if (!empezada) menuInicio(); });
   ren.setAnimationLoop(t => { const dt = Math.min(.05, (t - ultimo) / 1000 || .016); if (ultimo) fps += (1000 / (t - ultimo) - fps) * .05; ultimo = t; if (!pausa) avanza(dt); suena(dt); ren.render(escena, cam3); });
 }

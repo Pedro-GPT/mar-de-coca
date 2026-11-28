@@ -1,5 +1,5 @@
 // La ley: quién te ve, cuánto sospecha, y qué manda la policía en cada nivel de búsqueda
-import { accidente, retirado } from './carnet.js';
+import { accidente, retirado, pendientes } from './carnet.js';
 import * as THREE from 'three';
 import { Busqueda } from './busqueda.js';
 import { ve, ritmoSospecha } from './percepcion.js';
@@ -71,10 +71,10 @@ export class Ley {
   }
   _conductor(c) { const p = this.peatones.l.find(q => !q.activa) || this.peatones.l.reduce((a, q) => dist(q, this.jug) > dist(a, this.jug) ? q : a); const s = c.punto(1.7, .2); p.manz = { x: 0, z: 0 }; this.peatones._ruta(p); p.ie = 0; p.sg = 1; p.v = 1.5; p.pon(s.x, s.z, 'huye'); p.de = { x: c.x, z: c.z }; }
 
-  // Accidente al volante: quita puntos del carnet
+  // Accidente al volante: apunta los puntos que te quitarán en comisaría
   accidente(tipo) {
-    const j = this.jug, n = accidente(j, tipo, this.t); if (!n) return;
-    this.di(retirado(j) ? `Accidente: −${n} puntos. Te han retirado el carnet: si la policía te ve conducir, te parará.` : `Accidente: −${n} punto${n > 1 ? 's' : ''} del carnet. Te quedan ${j.puntos}.`);
+    const j = this.jug, n = accidente(j, tipo, this.t); if (!n) return; // los puntos se quitan en comisaría (main.js → atestado)
+    this.di(`Accidente de tráfico: la policía te llevará a comisaría y te quitarán ${pendientes(j)} punto${pendientes(j) > 1 ? 's' : ''}.`);
   }
   // ---- Interacciones del jugador a pie (contenedor, ropa). Devuelve true si se ha usado E ----
   interaccion(j, en) {
