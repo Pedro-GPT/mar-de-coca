@@ -94,7 +94,7 @@ export class HistoriaJuego {
     for (const p of this.presos) {
       if (!p.activa) continue;
       if (p.estado === 'caida') { p.t += dt; if (p.t > 9) { p.alza('ruta'); p.hostil = false; p.vida = 100; } }
-      else if (p.hostil) { const d = p.ve_(j.x, j.z, j.modo === 'herido' ? 0 : 3.2, dt, this.ciudad); if (d < 1.25) { p.para(dt); p.mira(j.x, j.z, dt); if ((p.cad -= dt) <= 0 && j.modo === 'pie') { p.cad = 1.1 + Math.random() * .5; p.anim.ponTorso('golpe', .05, true); j.herir(7 + Math.random() * 6); this.sonido?.pon('golpe', j); } } }
+      else if (p.hostil) { const d = p.ve_(j.x, j.z, j.modo === 'herido' ? 0 : 3.2, dt, this.ciudad); if (d < 1.25) { p.para(dt); p.mira(j.x, j.z, dt); if ((p.cad -= dt) <= 0 && j.modo === 'pie') { p.cad = 1.1 + Math.random() * .5; p.anim.ponTorso('golpe', .05, true); j.herir(7 + Math.random() * 6, 'golpe'); this.sonido?.pon('golpe', j); } } }
       else if (!p.meta || p.ve_(p.meta[0], p.meta[1], 1.1, dt, this.ciudad) < .8) { p.para(dt); if ((p.espera -= dt) <= 0) { const s = p.banda ? BANDA[p.banda].sitio : [X + PATIO[Math.floor(Math.random() * PATIO.length)][0], PATIO[Math.floor(Math.random() * PATIO.length)][1]]; p.meta = [s[0] + Math.random() * 5 - 2.5, s[1] + Math.random() * 5 - 2.5]; p.espera = 3 + Math.random() * 7; } }
       p.dibuja(dt, this.ciudad, camPos, cuadro);
     }

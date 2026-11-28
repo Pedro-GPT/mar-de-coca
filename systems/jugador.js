@@ -76,8 +76,9 @@ export class Jugador {
     if (en.pulsada('KeyC') && !this.rendido) this.agachado = !this.agachado;
     const a = this.anim, ad = en.eje('KeyW', 'KeyS'), la = en.eje('KeyA', 'KeyD'), hay = (ad || la) && !this.rendido;
     const apunta = en.apunta && !this.rendido && !this.desarmado && !this.esp.blanca; this.mirando = apunta; // desarmado: en la cárcel (solo armas blancas)
-    const corre = hay && en.tiene('ShiftLeft') && !apunta; if (corre) this.agachado = false;
-    const meta = !hay ? 0 : this.agachado ? 1.3 : corre ? 5.2 : apunta ? 1.5 : 1.9;
+    const guardia = en.apunta && !this.rendido && this.esp.blanca; this.bloqueando = guardia && this.armaId === 'punos'; // con los puños, la guardia para los golpes
+    const corre = hay && en.tiene('ShiftLeft') && !apunta && !guardia; if (corre) this.agachado = false;
+    const meta = !hay ? 0 : this.agachado ? 1.3 : corre ? 5.2 : apunta || guardia ? 1.5 : 1.9;
     this.vel += (meta - this.vel) * (1 - Math.exp(-dt * 9)); if (this.vel < .03) this.vel = 0;
     if (hay) this.rumbo = Math.atan2(la, ad) + cam.yaw;
     if (apunta) this.th += angDif(cam.yaw, this.th) * (1 - Math.exp(-dt * 16)); else if (hay) this.th += angDif(this.rumbo, this.th) * (1 - Math.exp(-dt * 11));
@@ -98,6 +99,8 @@ export class Jugador {
     if (this.rendido) a.ponTorso(null);
     else if (this.esp.blanca) { // cuerpo a cuerpo: clic izquierdo = golpe
       if (en.dispara && !this.espera) { this.espera = this.esp.cad; a.ponTorso('golpe', .05, true); this.sonido?.pon('golpe'); this.mundo?.golpe?.(this, this.esp); }
+      else if (a.torso === 'golpe' && !a.torsoTerminado) { }
+      else if (guardia) a.ponTorso('guardia', .12);
       else if (!['impacto', 'encender', 'calada', 'golpe'].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
     }
     else if (recarga) { }
@@ -139,7 +142,9 @@ export class Jugador {
       q.position.addScaledVector(n, .02); q.lookAt(q.position.clone().add(n)); q.updateMatrix(); this.marcas.setMatrixAt(this.nMarca % 60, q.matrix); this.nMarca++; this.marcas.count = Math.min(60, this.nMarca); this.marcas.instanceMatrix.needsUpdate = true; }
   }
   // Golpe o bala: lo usarán la policía y las misiones
-  herir(n) { if (this.chaleco > 0) { const q = Math.min(this.chaleco, n * .6); this.chaleco -= q; n -= q; } this.tHerido = .5; this.vida = Math.max(0, this.vida - n); if (!this.vida && (this.modo === 'pie' || this.modo === 'coche') && this.modo !== 'herido') { if (this.coche) { const p = this.coche.punto(1.6, -.1); this.coche.vx = this.coche.vz = 0; this.coche.ocupado = false; this.coche = null; this.x = p.x; this.z = p.z; } this.modo = 'herido'; this.anim.ponTorso(null); this.anim.pon('caer_herido'); } else if (this.modo === 'pie') this.anim.ponTorso('impacto', .06, true); }
+  // tipo 'golpe': puñetazo o arma blanca; con la guardia de puños se para casi todo
+  herir(n, tipo) { if (tipo === 'golpe' && this.bloqueando && this.modo === 'pie') { this.vida = Math.max(1, this.vida - n * .15); this.sonido?.pon('paso_suave'); return; }
+    if (this.chaleco > 0) { const q = Math.min(this.chaleco, n * .6); this.chaleco -= q; n -= q; } this.tHerido = .5; this.vida = Math.max(0, this.vida - n); if (!this.vida && (this.modo === 'pie' || this.modo === 'coche') && this.modo !== 'herido') { if (this.coche) { const p = this.coche.punto(1.6, -.1); this.coche.vx = this.coche.vz = 0; this.coche.ocupado = false; this.coche = null; this.x = p.x; this.z = p.z; } this.modo = 'herido'; this.anim.ponTorso(null); this.anim.pon('caer_herido'); } else if (this.modo === 'pie') this.anim.ponTorso('impacto', .06, true); }
   oculta(sitio) { this.modo = 'oculto'; this.sitio = sitio; this.volver = { x: this.x, z: this.z }; this.x = sitio.x; this.z = sitio.z; this.vel = 0; this.agachado = false; this.anim.ponTorso(null); this.anim.pon('agacharse'); }
   _oculto(dt, en) { this.aviso = 'Escondido · E: salir'; if (en.pulsada('KeyE')) { this.modo = 'pie'; this.x = this.volver.x; this.z = this.volver.z; } }
   vistete(n) { this.ropa = n; this.tinte(ROPA[n]); }

@@ -47,6 +47,8 @@ export const CATALOGO = {
   // Pelea cuerpo a cuerpo (cárcel): guardia, golpe con la derecha y vuelta a la guardia
   golpe: { torso: 1, dur: .45, f: t => claves([[0, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }],
     [.14, { manoI: [.2, 1.3, .2], manoD: [-.04, 1.44, .66], codoI: [.6, -1, 0], codoD: [-.8, -.3, 0], puno: 90, torso: [8, 18, 0], cabeza: [0, -8, 0] }], [.45, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }]], t) },
+  // Guardia (botón derecho con un arma blanca): puños o arma a la altura de la cara
+  guardia: { torso: 1, f: t => ({ manoI: [.13, 1.5, .3], manoD: [-.15, 1.46, .26], codoI: [.5, -1, .1], codoD: [-.5, -1, .1], puno: 95, torso: [6 + sin(t * 3), 0, 0], cabeza: [4, 0, 0] }) },
   // Excavar de rodillas, a manos o con la cuchara/pala
   excavar: { f: t => ({ ...AGACHADO, torso: [42, 0, 0], cabeza: [-14, 0, 0], manoI: [.1, .42 + .12 * sin(t * 7), .52], manoD: [-.1, .42 + .12 * sin(t * 7 + PI), .52], codoI: [.5, 0, -1], codoD: [-.5, 0, -1], puno: 75 }) },
   rendirse: { f: t => ({ manoI: [.34, 1.78, .08], manoD: [-.34, 1.78, .08], codoI: [1, -.3, .1], codoD: [-1, -.3, .1], giroI: 60, giroD: -60, puno: 4, torso: [sin(t * 2), 0, 0], cabeza: [6, 0, 0] }) },

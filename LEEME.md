@@ -16,7 +16,7 @@ Banco del Litoral: E en la puerta para entrar como un cliente. Si sacas la pisto
 Audio propio: `audio/LEEME.md`.
 Escenas: apartado "Pruebas" de la portada; Enter salta una escena ya vista entera. Decisiones: teclas 1-4.
 Esc: pausa e inventario (dinero, armas y cuál llevas, objetos, fabricar armas blancas con materiales, misiones y cosas pendientes).
-Armas blancas: puños, navaja (mercado negro), pincho y porra (se fabrican). Q cambia de arma blanca; clic izquierdo golpea.
+Armas blancas: puños, navaja (mercado negro), pincho y porra (se fabrican). Q cambia de arma blanca; clic izquierdo golpea; botón derecho: guardia (con los puños para casi todo el daño de los golpes; con armas, solo la pose).
 Personajes (menú): Pedro por defecto; el Militar se desbloquea al completar la misión 5. Para añadir uno: GLB en models/ y entrada en models/personajes.json.
 Cala Negra · modo historia (menú): otra partida aparte. Mañana en el patio, tarde en taller y comedor, noche encerrado en la celda: dormir (cama) o cavar el túnel (rincón, mantén E) sin que te oiga la ronda. Compañero de celda (el Flaco), bandas (Norte, Hermandad o ir solo), materiales y peleas en el patio. Finales: túnel con el Flaco o solo, camión de la lavandería, cumplir condena o traslado.
 Pruebas: `node tests/fase1.mjs`, `fase3.mjs`, `fase4.mjs`, `fase5.mjs`, `fase6.mjs`, `fase7.mjs`, `fase8.mjs`, `fase9.mjs` y `fase10.mjs`. En «Pruebas», el botón «Cárcel» te mete directamente. Misiones: `missions/LEEME.md`; en la portada, M1-M10 empiezan esa misión
