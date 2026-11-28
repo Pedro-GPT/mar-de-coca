@@ -70,7 +70,7 @@ export class HistoriaJuego {
     this.pelea = { rivales, n }; this.sonido?.pon('grito', rivales[0]);
   }
   estadoPelea() { const P = this.pelea; if (!P) return 'gana'; if (this.jug.modo === 'herido') return 'pierde'; return P.rivales.every(p => !p.viva) ? 'gana' : false; }
-  acabaPelea() { if (this.pelea) for (const p of this.pelea.rivales) p.hostil = false; this.pelea = null; }
+  acabaPelea() { if (this.pelea) for (const p of this.pelea.rivales) { p.hostil = false; p.enGuardia = false; p.guarda = 0; } this.pelea = null; }
   _peleaSuelta() { // en el patio te pueden atacar sin capítulo (más si vas solo)
     const f = fase(this.e); if (f.id !== 'patio' || this._mision || this.pelea || this.tPelea == null) return;
     if (this.e.t < this.tPelea) return; this.tPelea = null; if (Math.random() > this.peleaHoy) return;
@@ -93,8 +93,12 @@ export class HistoriaJuego {
     // Presos: pasean; los hostiles van a por ti
     for (const p of this.presos) {
       if (!p.activa) continue;
-      if (p.estado === 'caida') { p.t += dt; if (p.t > 9) { p.alza('ruta'); p.hostil = false; p.vida = 100; } }
-      else if (p.hostil) { const d = p.ve_(j.x, j.z, j.modo === 'herido' ? 0 : 3.2, dt, this.ciudad); if (d < 1.25) { p.para(dt); p.mira(j.x, j.z, dt); if ((p.cad -= dt) <= 0 && j.modo === 'pie') { p.cad = 1.1 + Math.random() * .5; p.anim.ponTorso('golpe', .05, true); j.herir(7 + Math.random() * 6, 'golpe'); this.sonido?.pon('golpe', j); } } }
+      if (p.estado === 'caida') { p.enGuardia = false; p.guarda = 0; p.t += dt; if (p.t > 9) { p.alza('ruta'); p.hostil = false; p.vida = 100; } }
+      else if (p.hostil) {
+        p.guarda = Math.max(0, (p.guarda || 0) - dt); p.enGuardia = p.guarda > 0; // en guardia: no pega
+        const d = p.enGuardia ? Math.hypot(j.x - p.x, j.z - p.z) : p.ve_(j.x, j.z, j.modo === 'herido' ? 0 : 3.2, dt, this.ciudad); if (p.enGuardia) { p.para(dt); p.mira(j.x, j.z, dt); }
+        else if (d < 1.6 && Math.random() < dt * .3) p.guarda = .6 + Math.random() * .5; // a veces se cubre sin más
+        if (!p.enGuardia && d < 1.25) { p.para(dt); p.mira(j.x, j.z, dt); if ((p.cad -= dt) <= 0 && j.modo === 'pie') { p.cad = 1.1 + Math.random() * .5; p.anim.ponTorso('golpe', .05, true); j.herir(7 + Math.random() * 6, 'golpe'); this.sonido?.pon('golpe', j); } } }
       else if (!p.meta || p.ve_(p.meta[0], p.meta[1], 1.1, dt, this.ciudad) < .8) { p.para(dt); if ((p.espera -= dt) <= 0) { const s = p.banda ? BANDA[p.banda].sitio : [X + PATIO[Math.floor(Math.random() * PATIO.length)][0], PATIO[Math.floor(Math.random() * PATIO.length)][1]]; p.meta = [s[0] + Math.random() * 5 - 2.5, s[1] + Math.random() * 5 - 2.5]; p.espera = 3 + Math.random() * 7; } }
       p.dibuja(dt, this.ciudad, camPos, cuadro);
     }

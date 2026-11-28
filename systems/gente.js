@@ -48,7 +48,8 @@ export class Persona {
     else if (this.agachada && this.estado !== 'caida') { a.ponTorso(null); a.pon('agacharse'); if (this.arma) this.arma.visible = true; }
     else if (this.estado !== 'caida') {
       if (this.vel > 3) { a.pon('correr'); this.ritmo = this.vel / 3.6; } else if (this.vel > .2) { a.pon('andar'); this.ritmo = this.vel / 1.65; } else a.pon(this.llama > 0 ? 'hablar' : 'quieto');
-      if (a.torso !== 'impacto' || a.torsoTerminado) { if (this.apunta) { if (a.torso !== 'disparar' || a.torsoTerminado) a.ponTorso('apuntar'); } else a.ponTorso(null); }
+      if (this.enGuardia) a.ponTorso('guardia', .1); // pelea cuerpo a cuerpo (cárcel)
+      else if (!['impacto', 'golpe'].includes(a.torso) || a.torsoTerminado) { if (this.apunta) { if (a.torso !== 'disparar' || a.torsoTerminado) a.ponTorso('apuntar'); } else a.ponTorso(null); }
       if (this.arma) this.arma.visible = !!this.apunta;
     }
     // De lejos se anima uno de cada tres fotogramas

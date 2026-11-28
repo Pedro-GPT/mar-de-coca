@@ -37,6 +37,9 @@ export class Jugador {
     if (this.modo !== 'coche' || this.visor != null) { this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(0, this.th, 0); }
     else { const c = this.coche, p = c.punto(.38, -.25); this.g.position.set(p.x, c.y, p.z); this.g.rotation.set(0, c.th, 0); }
     this._fuma(dt, en);
+    // Armas blancas: siempre hacia arriba (y un poco hacia delante), esté como esté la mano
+    const d = this.esp.blanca && this.arma.visible && this.arma.children[0];
+    if (d) { this.g.updateMatrixWorld(true); const q = this.arma.getWorldQuaternion(new THREE.Quaternion()).invert(), w = new THREE.Vector3(Math.sin(this.th) * .45, 1, Math.cos(this.th) * .45).normalize().applyQuaternion(q); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), w); }
   }
   // ---- Tabaco: T enciende un cigarrillo (dura unos 40 s) o lo tira. Solo se ve: no cambia nada del juego ----
   _fuma(dt, en) {
