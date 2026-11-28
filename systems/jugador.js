@@ -55,7 +55,7 @@ export class Jugador {
     if (on) {
       this.cigarro -= dt; if (this.cigarro <= 0) this.mundo?.di?.('Se acabó el cigarrillo.');
       this.g.updateMatrixWorld(true); const h = this.esq.huesos[this.esq.idx.Head], b = h.getWorldPosition(new THREE.Vector3()), th = this.g.rotation.y, f = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
-      b.addScaledVector(f, .155).y += .03; // la boca (por fuera de la máscara del soldado), respecto al hueso de la cabeza
+      const B = this.boca || { f: .155, y: .03 }; b.addScaledVector(f, B.f).y += B.y; // la boca respecto al hueso de la cabeza (por defecto, fuera de la máscara del soldado)
       this.cig.position.copy(b); this.cig.rotation.set(.35, th, 0);
       const punta = b.clone().addScaledVector(f, .07); punta.y -= .026;
       this.tCalada -= dt; const calada = this.tCalada < 0 && this.tCalada > -1.2; if (this.tCalada < -4 - Math.random() * 3) this.tCalada = 0;

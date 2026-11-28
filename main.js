@@ -43,7 +43,7 @@ async function arranca() {
   $('carga').textContent = 'Cargando personas…';
   const mod = await cargaModelos(), per = creaPersona(mod.prota, { sinClips: params.has('sinclips'), extra: mod.extra });
   const en = new Entrada(lienzo), cam = new Camara(cam3, ciudad.col), jug = new Jugador(escena, ciudad, per, coches), hud = new Hud(ciudad);
-  jug.suyo = coches[0];
+  jug.suyo = coches[0]; if (!per.url.startsWith('http')) jug.boca = { f: .14, y: .045 }; // personaje propio (cara humana)
   const peatones = new Peatones(escena, mod, ciudad), trafico = new Trafico(escena, ciudad, coches), ley = new Ley({ escena, ciudad, coches, jug, peatones, trafico, mod });
   jug.mundo = ley; trafico.alChocar = (c) => { if (jug.coche) ley._conductor(c); };
   let pausa = true, ultimo = 0, fps = 60;
@@ -109,7 +109,7 @@ async function arranca() {
   async function atestado() {
     enAtestado = true; tAtestado = 0;
     if (jug.coche) { const c = jug.coche, p = c.punto(1.42, -.1); c.vx = c.vz = c.v = 0; c.ocupado = false; jug.coche = null; jug.x = p.x; jug.z = p.z; } jug.modo = 'pie'; jug.vel = 0; jug.cigarro = 0;
-    await cine.pon('atestado'); const r = retira(jug); await conPantalla(ui.carnet(jug.puntos, r));
+    await cine.pon('atestado'); const r = retira(jug); await conPantalla(ui.carnet(jug.puntos, r, fotoCarnet));
     Object.assign(jug, { x: 80, z: 104, y: .15, th: 0, modo: 'pie', vel: 0 }); cam.foco.set(80, 1.5, 104); cam.yaw = Math.PI;
     autoguarda(); ley.di(r.despues > 0 ? `Atestado firmado: te quedan ${r.despues} puntos.` : 'Atestado firmado: te han retirado el carnet.'); enAtestado = false;
   }
@@ -143,7 +143,7 @@ async function arranca() {
     if (g) b.push([`Continuar · misión ${g.siguiente + 1}: ${lista[g.siguiente].titulo}`, () => empieza(g)]);
     b.push(['Nueva partida', () => { borra(guardado); empieza(nueva()); }, g && '¿Borrar la guardada? Pulsa otra vez']); menu.pinta(per.url.startsWith('http') ? 'Personaje provisional' : per.url, b);
   };
-  const menuPausa = () => menu.pinta('Pausa', [['Seguir jugando', () => juega()], ['Ver mi carnet', async () => { $('portada').hidden = true; await ui.carnet(jug.puntos); $('portada').hidden = false; }], ['Salir al menú', () => location.reload(), 'Se pierde la misión en curso. Pulsa otra vez']]);
+  const menuPausa = () => menu.pinta('Pausa', [['Seguir jugando', () => juega()], ['Ver mi carnet', async () => { $('portada').hidden = true; await ui.carnet(jug.puntos, null, fotoCarnet); $('portada').hidden = false; }], ['Salir al menú', () => location.reload(), 'Se pierde la misión en curso. Pulsa otra vez']]);
   // El punto de control guarda también dónde estabas
   Object.defineProperty(mis, 'control', { get() { return this._c; }, set(v) { this._c = v; if (v && jug.x < 1000) Object.assign(control, { x: jug.x, z: jug.z }); this.foto = { marcas: { ...partida.marcas }, confianza: partida.confianza, dinero: jug.dinero, n: partida.decisiones.length }; } });
   const ejecuta = async (motivo, jefe = 'Salvatierra') => { await cine.pon('ejecucion', { jefe }); await conPantalla(ui.fin(motivo, partida.decisiones)); ley.limpia(control); };
@@ -190,7 +190,17 @@ async function arranca() {
   }
   const suena = (dt) => sonido.paso(dt, pausa || pantalla || cine.activo ? null : { jug, yaw: cam.yaw, patrullas: ley.patrullas.filter(c => !c.control || Math.hypot(c.x - jug.x, c.z - jug.z) < 60), trafico: trafico.l, heli: ley.heli.visible ? ley.heli.position : null, peatones: peatones.l, estrellas: ley.b.estrellas, visto: ley.visto > 0, combate: mm.rivales.some(p => p.viva && p.modo === 'rival'), dentro: !!mm.int });
   simula(.016);
-  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url }; // para pruebas
+  // Foto del carnet: retrato de la cara del protagonista con fondo liso (solo con un personaje propio, no el provisional de la red)
+  let fotoCarnet = null;
+  if (!per.url.startsWith('http')) try {
+    const h = jug.esq.huesos[jug.esq.idx.Head].getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(Math.sin(jug.th), 0, Math.cos(jug.th)), antes = { fondo: escena.background, niebla: escena.fog, far: cam3.far, fov: cam3.fov };
+    cam3.position.copy(h).addScaledVector(f, 1.05).y += .06; cam3.lookAt(h.x, h.y + .06, h.z); Object.assign(cam3, { far: 1.8, fov: 30 }); cam3.updateProjectionMatrix();
+    escena.background = new THREE.Color(0xdfe6ee); escena.fog = null; ren.render(escena, cam3);
+    const W = lienzo.width, H = lienzo.height, alto = H * .9, ancho = alto * .78, c = document.createElement('canvas'); c.width = 240; c.height = Math.round(240 / .78);
+    c.getContext('2d').drawImage(lienzo, (W - ancho) / 2, (H - alto) / 2, ancho, alto, 0, 0, c.width, c.height); fotoCarnet = c.toDataURL('image/jpeg', .85);
+    escena.background = antes.fondo; escena.fog = antes.niebla; Object.assign(cam3, { far: antes.far, fov: antes.fov }); cam3.updateProjectionMatrix();
+  } catch (e) { console.warn('Sin foto de carnet:', e); }
+  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
   alCambiar(); menuInicio(); addEventListener('storage', () => { if (!empezada) menuInicio(); });
   ren.setAnimationLoop(t => { const dt = Math.min(.05, (t - ultimo) / 1000 || .016); if (ultimo) fps += (1000 / (t - ultimo) - fps) * .05; ultimo = t; if (!pausa) avanza(dt); suena(dt); ren.render(escena, cam3); });
 }

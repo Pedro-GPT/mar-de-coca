@@ -25,13 +25,13 @@ export class UiCine {
   }
   condena(historial, dinero, pagado) { const c = condena(historial); if (pagado) c.abogado = 0; return this._pantalla('Condena: ' + texto(c.meses), c.lista.map(d => `${d.nombre}${d.n > 1 ? ' ×' + d.n : ''}: ${d.meses ? texto(d.meses) : 'multa'}`), [['abogado', `Abogado (${pagado ? 'ya pagado' : c.abogado.toLocaleString('es-ES') + ' €'}): baja a ${texto(c.conAbogado)}`, dinero < c.abogado], ['reintentar', 'Volver al último punto de control']]).then(r => ({ r, c })); }
   // Carnet de conducir. r: {antes, despues, lista} si viene de un atestado; si no, solo se enseña. puntos: los de ahora
-  carnet(puntos, r) {
+  carnet(puntos, r, foto) {
     const p = $('pantalla'); p.hidden = false; p.replaceChildren(); document.exitPointerLock?.(); const T = TITULAR, h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
     p.append(h('h2', '', r ? 'Comisaría Central · Atestado' : 'Tu carnet de conducir'));
-    const c = h('div', 'carnet'), cab = h('div', 'cab'); cab.append(h('b', '', 'PERMISO DE CONDUCCIÓN'), h('span', '', T.autoridad)); const foto = h('div', 'foto', 'FOTO PENDIENTE'), d = h('dl');
+    const c = h('div', 'carnet'), cab = h('div', 'cab'); cab.append(h('b', '', 'PERMISO DE CONDUCCIÓN'), h('span', '', T.autoridad)); const marco = h('div', 'foto', foto ? null : 'FOTO PENDIENTE'), d = h('dl'); if (foto) { const im = h('img'); im.src = foto; im.alt = 'Foto del titular'; marco.append(im); }
     for (const [k, v] of [['1', T.apellidos], ['2', T.nombre], ['3', `${T.nacimiento} · ${T.lugar}`], ['4a', T.expedicion], ['4b', T.validez], ['5', T.numero], ['9', T.clase]]) d.append(h('dt', '', k + '.'), h('dd', '', v));
     const pts = h('div', 'puntos' + (puntos <= 0 ? ' fuera' : '')); pts.append(h('b', '', puntos <= 0 ? '0' : String(puntos)), h('span', '', puntos <= 0 ? 'RETIRADO' : `de ${CARNET.max} puntos`));
-    c.append(cab, foto, d, pts); p.append(c);
+    c.append(cab, marco, d, pts); p.append(c);
     if (r) {
       const l = h('div', 'multas'); for (const m of r.lista) { const f = h('p'); f.append(h('span', '', m.motivo), h('b', '', `−${m.p}`)); l.append(f); }
       const t = h('p', 'saldo'); t.append(`Tenías ${r.antes} puntos. Te quedan `, h('b', '', String(r.despues)), '.'); l.append(t);
