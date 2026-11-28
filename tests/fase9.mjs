@@ -25,7 +25,7 @@ class Falso {
   decision(n) { const o = n.opciones[this._elige(n.opciones.length)]; this.p.aplica(o.efectos, this.mundo); return o; } vender() { return this._elige(2) === 0; }
   ir(n) { return n.fallo ? this._elige(2) === 0 : true; } fin() { }
 }
-for (const t of ['dialogo', 'llamada', 'mensaje', 'escena', 'interactuar', 'mantener', 'esperar', 'perder', 'combate', 'interior', 'salir', 'poner', 'final']) Falso.prototype[t] ||= () => { };
+for (const t of ['dialogo', 'llamada', 'mensaje', 'charla', 'tener', 'escena', 'interactuar', 'mantener', 'esperar', 'perder', 'combate', 'interior', 'salir', 'poner', 'final']) Falso.prototype[t] ||= () => { }; Falso.prototype.pelea ||= function () { return this._elige(2) === 0; };
 async function ramas(m, marcas = {}) {
   const res = []; let el = [];
   for (let k = 0; k < 3000; k++) { const p = new Partida(null); Object.assign(p.marcas, marcas); const f = new Falso(p, el), r = await new Misiones(f, p).corre(m); res.push({ r, p, f }); const c = f.abiertas.map((n, i) => [el[i] ?? 0, n]); while (c.length && c.at(-1)[0] + 1 >= c.at(-1)[1]) c.pop(); if (!c.length) return res; c.at(-1)[0]++; el = c.map(q => q[0]); }

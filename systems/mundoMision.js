@@ -4,10 +4,11 @@ import { Persona } from './gente.js';
 import { Coche } from './coche.js';
 import { ve } from './percepcion.js';
 import { Cancelada } from './misiones.js';
+import { Acciones, barraEnManos } from './acciones.js';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export class MundoMision {
   constructor(o) { // escena, ciudad, coches, jug, ley, cine, decide, en, mod, ui, sonido, partida
-    Object.assign(this, o); this.mundo = { jug: this.jug, ley: this.ley }; this.esperas = []; this.objetivo = ''; this.punto = null; this.msg = null; this.progreso = 0; this.companeros = []; this.rivales = []; this.vars = {}; this.int = null;
+    Object.assign(this, o); this.mundo = { jug: this.jug, ley: this.ley }; this.esperas = []; this.objetivo = ''; this.punto = null; this.msg = null; this.progreso = 0; this.companeros = []; this.rivales = []; this.vars = {}; this.int = null; this.actores = {}; this.acc = new Acciones(this);
     this.banda = Array.from({ length: 8 }, (_, k) => new Persona(this.escena, this.mod, 'banda', k * 3 + 2)); this.ley.extra = this.banda; this.ley._pers = null;
     const m = new THREE.MeshBasicMaterial({ color: 0xf0a93b, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false, fog: false }); this.haz = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 24, 1, true).translate(0, 15, 0), m); this.haz.visible = false; this.escena.add(this.haz);
     const de = this.ley.interaccion.bind(this.ley); this.ley.interaccion = (j, en) => this._interaccion(j, en) || (!this.int && de(j, en));
@@ -15,7 +16,7 @@ export class MundoMision {
   get dinero() { return this.jug.dinero; } get estrellas() { return this.ley.b.estrellas; }
   // ---- Esperas por fotograma ----
   hasta(f) { return new Promise((r, x) => this.esperas.push({ f, r, x })); }
-  corta() { const e = this.esperas; this.esperas = []; for (const q of e) q.x(new Cancelada()); this.punto = null; this.e = null; this.objetivo = ''; this.progreso = 0; this.jug.vendiendo = false; this.msg = null; }
+  corta() { const e = this.esperas; this.esperas = []; for (const q of e) q.x(new Cancelada()); this.punto = null; this.e = null; this.objetivo = ''; this.progreso = 0; this.jug.vendiendo = false; this.msg = null; this.jug.auto = null; this.foco = null; this.lento = null; }
   // Punto cercano desde el que un obstáculo tapa al jugador
   _cobertura(p, j) {
     let m = null, b = 1e9; const o = { x: j.x, y: 1.4, z: j.z };
@@ -23,7 +24,7 @@ export class MundoMision {
     return m;
   }
   _libre() { const p = this.banda.find(q => !q.activa); if (!p) throw new Error('No quedan personajes de misión'); p.modo = null; return p; }
-  despeja() { for (const p of this.banda) p.quita(); this.companeros = []; this.rivales = []; this.gente = []; if (this.int && this.int !== 'prision') this._fuera(); } // de la cárcel solo se sale al cumplir o al fugarse
+  despeja() { this.actores = {}; for (const p of this.banda) p.quita(); this.companeros = []; this.rivales = []; this.gente = []; if (this.int && this.int !== 'prision') this._fuera(); } // de la cárcel solo se sale al cumplir o al fugarse
   paso(dt) {
     this.dt = dt; const j = this.jug;
     if (this.punto) { this.haz.visible = !this.int || this.punto[0] > 1000; this.haz.position.set(this.punto[0], 0, this.punto[1]); const r = Math.max(1.2, Math.min(6, this.radio || 2)); this.haz.scale.set(r, this.int ? .08 : 1, r); this.haz.rotation.y += dt; } else this.haz.visible = false;
@@ -45,7 +46,12 @@ export class MundoMision {
   // Espera a que tengas algo (arma, herramienta o material). n.item: id o lista de ids
   async tener(n) { this.objetivo = n.objetivo; await this.hasta(() => [].concat(n.item).some(i => this.historia.tiene(i))); this._fin(); }
   async mensaje(n) { this.sonido.pon('mensaje'); this.msg = { quien: n.quien || 'Ayuda', texto: n.texto, t: n.dur || 7 }; }
-  decision(n) { return this.decide(n); }
+  // Decisión: mientras decides, el mundo va a cámara lenta y pasa algo de verdad (n.durante); al elegir, se hace (opción.accion)
+  async decision(n) {
+    if (n.durante) this.acc.durante(n.durante); this.lento = n.durante ? (n.durante.lento || .12) : null;
+    const o = await this.decide(n); this.lento = null;
+    const a = o.accion || (n.con && this.actores[n.con] && { tipo: 'hablar', quien: n.con }); if (a) await this.acc.haga(a, n.durante); this.foco = null; return o;
+  }
   // Con n.seg hay tiempo límite: devuelve false si no llegas a tiempo (el motor sigue por n.fallo)
   async ir(n) {
     this._marca(n); let t = 0;
@@ -54,7 +60,20 @@ export class MundoMision {
   }
   async interactuar(n) { this._marca(n); this.radio = n.radio || 1.6; this.e = { punto: n.punto, radio: n.radio || 2, accion: n.accion || 'continuar' }; await this.hasta(() => this.e.pulsado); this._fin(); }
   // Quedarse en un punto unos segundos (caja fuerte…). Si te alejas, baja despacio
-  async mantener(n) { this._marca(n); this.radio = n.radio || 1.6; let t = 0; await this.hasta(dt => { const d = Math.hypot(this.jug.x - n.punto[0], this.jug.z - n.punto[1]) < (n.radio || 2); t = Math.max(0, t + (d ? dt : -dt * .5)); this.progreso = t / n.seg; if (d) this.jug.aviso = n.accion || ''; return t >= n.seg; }); this._fin(); }
+  async mantener(n) {
+    if (n.anim) return this._tarea(n);
+    this._marca(n); this.radio = n.radio || 1.6; let t = 0; await this.hasta(dt => { const d = Math.hypot(this.jug.x - n.punto[0], this.jug.z - n.punto[1]) < (n.radio || 2); t = Math.max(0, t + (d ? dt : -dt * .5)); this.progreso = t / n.seg; if (d) this.jug.aviso = n.accion || ''; return t >= n.seg; }); this._fin(); }
+  // Tarea con animación: al llegar, el personaje se coloca y la hace sin poder moverse (pesas, caja fuerte, registrar…)
+  async _tarea(n) {
+    this._marca(n); this.radio = n.radio || 1.6; const j = this.jug; let t = 0;
+    await this.hasta(() => Math.hypot(j.x - n.punto[0], j.z - n.punto[1]) < (n.radio || 2) && j.modo === 'pie');
+    this.punto = null; await this.acc.coloca(n);
+    const barra = n.barra != null ? this.cine.D.prision?.barras?.[n.barra] : null, casa = barra && { p: barra.position.clone(), r: barra.rotation.y };
+    j.auto = (dt) => { j.vel = 0; if (n.mira) j.th = Math.atan2(n.mira[0] - j.x, n.mira[1] - j.z); j.anim.pon(n.anim, .3); j.ritmo = 1; if (barra) barraEnManos(barra, j); };
+    try { await this.hasta(dt => { t += dt; this.progreso = t / n.seg; j.aviso = n.accion || ''; return t >= n.seg; }); }
+    finally { j.auto = null; j.anim.pon('quieto', .3); if (barra) { barra.position.copy(casa.p); barra.rotation.y = casa.r; } }
+    this._fin();
+  }
   async esperar(n) { this.objetivo = n.objetivo || ''; let t = 0; await this.hasta(dt => (t += dt) > n.seg); this._fin(); }
   async perder(n) { this.objetivo = n.objetivo || 'Despista a la policía'; await this.hasta(() => !this.estrellas); this._fin(); }
   // Vender n.n paquetes. Devuelve true si se completa sin que te descubran
@@ -82,7 +101,7 @@ export class MundoMision {
   // Entra en un interior (banco). Guarda dónde estaba
   async interior(n) {
     const D = this.cine.D[n.lugar]; this.fuera = { x: this.jug.x, z: this.jug.z }; this.int = n.lugar; this.cine.D.enciende(n.lugar, 22); Object.assign(this.jug, { x: D.x + n.entra[0], z: D.z + n.entra[1], y: 0, vel: 0 }); this.cam.yaw = Math.PI; this.cam.foco.set(this.jug.x, 1.5, this.jug.z); this.ley.interior = true;
-    this.companeros.forEach((p, k) => { p.x = this.jug.x + (k ? 1 : -1); p.z = this.jug.z + .8; }); this.gente = (n.gente || []).map(([x, z, anim]) => { const p = this._libre(); p.pon(D.x + x, D.z + z); p.modo = 'rehen'; p.fija = anim || 'rendirse'; p.th = Math.atan2(-x, 4 - z); return p; });
+    this.companeros.forEach((p, k) => { p.x = this.jug.x + (k ? 1 : -1); p.z = this.jug.z + .8; }); this.gente = (n.gente || []).map(([x, z, anim]) => { const p = this._libre(); p.pon(D.x + x, D.z + z); p.modo = 'rehen'; p.fija = anim || 'rendirse'; p.th = Math.atan2(-x, 4 - z); return p; }); this.gente.forEach((p, k) => this.actores['rehen' + k] = p);
   }
   _fuera() { this.int = null; this.ley.interior = false; this.cine.D.enciende(null); for (const p of this.gente || []) p.quita(); this.gente = []; if (this.fuera) { this.jug.x = this.fuera.x; this.jug.z = this.fuera.z; this.jug.y = .15; this.companeros.forEach((p, k) => { p.x = this.jug.x + (k ? 1 : -1); p.z = this.jug.z + 1; }); this.cam.foco.set(this.jug.x, 1.5, this.jug.z); } }
   async salir() { this._fuera(); }
@@ -91,6 +110,7 @@ export class MundoMision {
     if (n.coche) { const [x, z, g] = n.coche, c = new Coche(this.escena, x, z, (g || 0) * Math.PI / 180, parseInt((n.color || '#2b2f33').slice(1), 16)); c.robado = true; c.y = this.ciudad.suelo(x, z); c.pinta(.02); this.coches.filter(o => o.misionV).forEach(o => { if (o !== this.jug.coche && dist(o, this.jug) > 40) { this.coches.splice(this.coches.indexOf(o), 1); o.quita(); } }); c.misionV = true; for (const o of [...this.coches]) if (o !== this.jug.coche && !o.misionV && dist(o, c) < 6) { if (o.trafico) this.ley.trafico.suelta(o); this.coches.splice(this.coches.indexOf(o), 1); o.quita(); } this.coches.push(c); }
     if (n.companeros != null) { while (this.companeros.length < n.companeros) { const p = this._libre(); p.pon(this.jug.x - 1.5 + this.companeros.length * 3, this.jug.z + 1.5); p.modo = 'sigue'; p.vida = 300; this.companeros.push(p); } while (this.companeros.length > n.companeros) this.companeros.pop().quita(); }
     if (n.estrellas != null) { const U = [0, 1, 25, 60, 110, 180]; this.ley.b.calor = n.suma ? Math.max(this.ley.b.calor, U[n.estrellas]) : U[n.estrellas]; this.ley.b.ultima = { x: this.jug.x, z: this.jug.z }; this.ley.b.desc = { ropa: this.jug.ropa, coche: this.jug.coche }; this.ley.b.tSin = 0; if (n.estrellas) this.ley.visto = 1; }
+    for (const [nombre, x, z, g, anim] of n.actores || []) { const p = this._libre(); p.pon(x, z); p.modo = 'rehen'; p.fija = anim || 'quieto'; p.th = (g || 0) * Math.PI / 180; this.actores[nombre] = p; }
     if (n.quitaPaisano != null) { const p = this.ley.paisanos[n.quitaPaisano]; p.quita(); p.vuelve = 400; }
     if (n.balas) { this.jug.reserva = Math.max(this.jug.reserva, n.balas); if (!this.jug.balas) this.jug.balas = 12; } if (n.vida) this.jug.vida = 100; if (n.vars) Object.assign(this.vars, n.vars); if (n.lleva) this.jug.suyo = this.jug.coche;
   }
@@ -107,6 +127,8 @@ export class MundoMision {
       if (p.estado === 'caida') { if (p.levanta && p.t > p.levanta) p.alza('ataca'); else if (p.t > 25 && p.modo !== 'sigue') p.quita(); continue; }
       if (p.modo === 'cliente') p.para(dt);
       else if (p.modo === 'rehen') { p.para(dt); p.anim.pon(p.fija); }
+      else if (p.modo === 'corre') { if (p.ve_(p.meta[0], p.meta[1], p.velMeta || 4, dt, this.ciudad) < .5) p.para(dt); }
+      else if (p.modo === 'reduce') { const o = p.objetivo; if (!o || !o.viva) { if ((p.tRed = (p.tRed || 0) + dt) > 2) { p.modo = 'sigue'; p.tRed = 0; } else p.para(dt); continue; } if (p.ve_(o.x, o.z, 4.5, dt, this.ciudad) < 1) { p.anim.ponTorso('golpe', .05, true); this.sonido.pon('golpe', o); o.modo = null; o.derriba(999); } }
       else if (p.modo === 'seVa') { const a = Math.atan2(p.x - j.x, p.z - j.z); p.ve_(p.x + Math.sin(a) * 9, p.z + Math.cos(a) * 9, 2.2, dt, this.ciudad); if (dist(p, j) > 60) p.quita(); }
       else if (p.modo === 'rival') {
         const d = dist(p, j), veo = j.modo !== 'oculto' && ve({ x: p.x, y: p.y + 1.6, z: p.z, th: p.th }, { x: j.x, y: j.y + (j.agachado ? .75 : 1.2), z: j.z }, 45, 3.2, this.ciudad.col) != null;

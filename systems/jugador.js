@@ -75,6 +75,7 @@ export class Jugador {
   }
   _bocanada(p, tam, op, f) { const s = this.humo.find(q => q.vida <= 0) || this.humo[0]; s.position.copy(p); s.ini = tam; s.op = op; s.dur = s.vida = 2.2; s.v = f ? f.clone().multiplyScalar(.35) : new THREE.Vector3((Math.random() - .5) * .05, 0, (Math.random() - .5) * .05); s.visible = true; }
   _pie(dt, en, cam) {
+    if (this.auto) { this.aviso = ''; return this.auto(dt); } // lo mueve una acción de misión (systems/acciones.js)
     if (en.pulsada('Space')) { this.rendido = !this.rendido; this.agachado = false; }
     if (en.pulsada('KeyC') && !this.rendido) this.agachado = !this.agachado;
     const a = this.anim, ad = en.eje('KeyW', 'KeyS'), la = en.eje('KeyA', 'KeyD'), hay = (ad || la) && !this.rendido;

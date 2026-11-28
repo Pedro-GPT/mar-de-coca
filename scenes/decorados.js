@@ -41,6 +41,7 @@ export function creaDecorados(escena, col) {
     for (const x of [-5.5, 5.5]) for (const z of [2, 5.5]) { mueble(M.blanco, x, z, .7, .7, 4.2); } mueble(M.cuero, -6.8, 4, .9, 2.4, .5); mueble(M.cuero, 6.8, 4, .9, 2.4, .5);
     const v = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, .35, 40).rotateX(Math.PI / 2), M.acero); v.position.set(0, 1.5, -8.8); g.add(v); for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.1, .07, .07), M.blanco); r.position.set(0, 1.5, -8.58); r.rotation.z = k * Math.PI / 4; g.add(r); }
     caja(g, M.negro, 0, 0, 8.96, 2.2, 2.6, .06);
+    const alarma = caja(g, mat({ color: 0xc81e1e, emissive: 0x600000 }), 7.88, 1.15, -1.5, .06, .22, .22); alarma.castShadow = false; // botón de la alarma (pared este)
   }
   { // Casa para robar (se juega: lleva colisiones). Salón a la izquierda, dormitorio a la derecha; entrada en z = +5
     const g = grupo('casa', 1880, 0), X = 1880, A = 12, F = 10, crema = mat({ color: 0xd8cdb4 }), tela = mat({ color: 0x5b6b7a }), sabana = mat({ color: 0xe9e4da });
@@ -71,7 +72,16 @@ export function creaDecorados(escena, col) {
     for (const s of [-1, 1]) { const cx = s * 21; muro(cx, -1, 16, .3, 3.2); muro(cx, 17, 16, .3, 3.2); muro(cx - s * 8, 4, .3, 6, 3.2, M.pared); muro(cx - s * 8, 14, .3, 6, 3.2, M.pared); caja(g, M.techo, cx, 3.2, 8, 16, .2, 18.3); }
     for (const z of [3, 7, 11, 15]) { caja(g, M.madera, 21, 0, z - 1, 9, .75, 1.1); col.caja(X + 21, z - 1, 9, 1.1, .75); } // mesas del comedor
     caja(g, M.acero, -24, 0, 6, 1.2, .9, 6); col.caja(X - 24, 6, 1.2, 6, .9); caja(g, M.madera, -18, 0, 12, 4, .9, 1.2); col.caja(X - 18, 12, 4, 1.2, .9); // bancos de trabajo
-    for (const [x, z] of [[-6, 9], [-3, 11], [-8, 12]]) { caja(g, M.negro, x, 0, z, 1.6, .45, .5); caja(g, M.acero, x, .9, z, 1.8, .05, .05); } // pesas
+    // Pesas: barra con discos en cada extremo (grandes rojos, medianos azules, pequeños amarillos) y un banco
+    const DISCO = { g: [.225, .045, 0x9b1c1c], m: [.17, .035, 0x1f4e8c], p: [.12, .028, 0xd4a017] }, barMat = mat({ color: 0xb8bcc2, metalness: .9, roughness: .3 });
+    const barra = (x, z, discos, y = .225) => {
+      const b = new THREE.Group(); b.position.set(x, y, z); g.add(b);
+      const eje = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, 1.9, 10).rotateZ(Math.PI / 2), barMat); eje.castShadow = true; b.add(eje);
+      for (const s of [-1, 1]) { let x0 = .55; for (const k of discos) { const [r, e, c] = DISCO[k], d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, e, 28).rotateZ(Math.PI / 2), mat({ color: c, roughness: .6 })); d.position.x = s * (x0 + e / 2); d.castShadow = true; b.add(d); x0 += e + .004; } const tope = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .03, 12).rotateZ(Math.PI / 2), barMat); tope.position.x = s * (x0 + .015); b.add(tope); }
+      return b;
+    };
+    D.prision.barras = [barra(-6, 10.2, ['g', 'm']), barra(-3, 12, ['g', 'g', 'm', 'p']), barra(-9.5, 12.5, ['m', 'p'])];
+    caja(g, M.cuero, -9, 0, 9, .5, .45, 1.3); caja(g, M.acero, -9, .45, 8.5, .5, .05, .3); // banco de pesas
     for (const [x, z] of [[8, -6], [-12, -4], [10, 16]]) { caja(g, M.madera, x, 0, z, 3, .45, .6); col.caja(X + x, z, 3, .6, .45); } // bancos del patio
   }
   // Dos luces fijas que se mueven al decorado activo (crear luces en marcha obliga a recompilar)

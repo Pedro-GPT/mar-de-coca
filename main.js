@@ -124,7 +124,7 @@ async function arranca() {
   const CLAVE_HISTORIA = 'mdc_carcel', leeHistoria = () => { try { const g = JSON.parse(guardado?.getItem(CLAVE_HISTORIA) || 'null'); return g?.v === 1 && g.estado ? g : null; } catch { return null; } };
   const historia = new HistoriaJuego({ escena, mod, ciudad, jug, ley, mm, sonido, D: cine.D, partida, ambiente,
     guarda: (g) => { try { guardado?.setItem(CLAVE_HISTORIA, JSON.stringify(g)); } catch { } },
-    correMision: async (id) => { const m = valida(await fetch(`missions/historia/${id}.json`).then(r => r.json())); mis.corta(); for (const p of mm.banda) p.quita(); mm.rivales = []; mis.control = null; hud.cartel(m.titulo, 'Cala Negra', 5); try { await mis.corre(m); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del capítulo: ' + e.message); } return; } historia.postMision(); },
+    correMision: async (id) => { const m = valida(await fetch(`missions/historia/${id}.json`).then(r => r.json())); mis.corta(); for (const p of mm.banda) p.quita(); mm.rivales = []; mis.control = null; historia.actores(); hud.cartel(m.titulo, 'Cala Negra', 5); try { await mis.corre(m); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del capítulo: ' + e.message); } return; } historia.postMision(); },
     alFinal: async (clave) => { await conPantalla(ui.fin(FINALES[clave], partida.decisiones)); try { guardado?.removeItem(CLAVE_HISTORIA); } catch { } location.reload(); } });
   historia.soldado = !!yo.ropaPreso || per.url.startsWith('http'); mm.historia = historia;
   const empiezaHistoria = (g) => { prueba = true; juega(); empezada = true; mis.corta(); historia.empezar(g); };
@@ -264,7 +264,7 @@ async function arranca() {
   function avanza(dt) {
     if (pantalla) return;
     if (cine.activo) { cine.paso(dt); cielo.position.copy(cam3.position); ciudad.paso(dt); en.finFotograma(); }
-    else if (decision) { const d = decision; d.paso(dt); if (decision) ui.decision(d); simula(dt * .04, true); }
+    else if (decision) { const d = decision; d.paso(dt); if (decision) ui.decision(d); const f = mm.foco; if (f) { const a = Math.atan2(f.x - jug.x, f.z - jug.z); cam.yaw += Math.atan2(Math.sin(a - cam.yaw), Math.cos(a - cam.yaw)) * Math.min(1, dt * 2.5); } simula(dt * (mm.lento || .04), true); } // cámara lenta mirando a lo que pasa
     else simula(dt);
   }
   const suena = (dt) => sonido.paso(dt, pausa || pantalla || cine.activo ? null : { jug, yaw: cam.yaw, patrullas: ley.patrullas.filter(c => !c.control || Math.hypot(c.x - jug.x, c.z - jug.z) < 60), trafico: trafico.l, heli: ley.heli.visible ? ley.heli.position : null, peatones: peatones.l, estrellas: ley.b.estrellas, visto: ley.visto > 0, combate: mm.rivales.some(p => p.viva && p.modo === 'rival'), dentro: !!mm.int });

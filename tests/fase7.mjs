@@ -21,7 +21,7 @@ assert.equal(dificultad(0).guardias, 0); assert(dificultad(4).estrellas >= 4); a
 // El motor lo juega entero con un mundo falso y paga al final
 { const p = new Partida(null), j = { dinero: 0 }, hecho = [], mundo = { mundo: { jug: j }, dinero: 0, estrellas: 0 };
   for (const t of ['interior', 'mensaje', 'combate', 'mantener', 'interactuar', 'salir', 'poner', 'perder']) mundo[t] = async () => { hecho.push(t); };
-  mundo.fin = async () => { hecho.push('fin'); };
+  mundo.fin = async () => { hecho.push('fin'); }; mundo.decision = async (n) => { hecho.push('decision'); return n.opciones[0]; };
   const r = await new Misiones(mundo, p).corre(atraco(3)); assert.equal(r.resultado, 'problemas'); assert.equal(j.dinero, dificultad(3).pago); assert(hecho.includes('combate') && hecho.at(-1) === 'fin'); }
 // Venta: más chivatos cuanto más vendes por la zona; precio dentro del rango
 const reparto = (v) => { const c = { compra: 0, no: 0, chivato: 0 }; for (let i = 0; i < 1000; i++) c[respuesta(i / 1000, v)]++; return c; };

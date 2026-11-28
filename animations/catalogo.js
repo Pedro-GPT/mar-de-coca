@@ -19,6 +19,10 @@ const pasos = (f, zancada, flexion, sube) => { // ciclo de piernas
 // la rodilla se dobla mucho (el talón sube detrás) y se estira justo antes de pisar; apoyada, casi recta
 const zancada = (g, x) => { const a = .55 * sin(g) + .12, k = .28 + 1.55 * max(0, cos(g + .45)) ** 1.3, b = a - k; return [[x, -cos(a), sin(a)], [x * .6, -cos(b), sin(b)]]; };
 const AGACHADO = { musloI: [.14, -.1, 1], piernaI: [.06, -1, -.15], musloD: [-.18, -.7, .5], piernaD: [-.06, -.25, -1], pieLibre: .5, torso: [28, 0, 0], cabeza: [-22, 0, 0] };
+// Pesas y cargar: piernas en sentadilla o de pie y la barra entre las manos (a la anchura de los hombros)
+const SENTADILLA = { musloI: [.14, -.45, .88], piernaI: [.07, -1, -.3], musloD: [-.14, -.45, .88], piernaD: [-.07, -1, -.3] }, RECTAS = { musloI: [.07, -1, .02], piernaI: [.04, -1, -.02], musloD: [-.07, -1, .02], piernaD: [-.04, -1, -.02] };
+const pesa = (piernas, y, z, torso, codo) => ({ ...piernas, pieLibre: .5, raiz: [0, 0, 0], mueve: [0, 0, 0], torso: [torso, 0, 0], cabeza: [-torso * .6, 0, 0], manoI: [.27, y, z], manoD: [-.27, y, z], codoI: [codo, -1, 0], codoD: [-codo, -1, 0], puno: 85 });
+const PESA = { suelo: pesa(SENTADILLA, .45, .42, 30, .4), cadera: pesa(RECTAS, .9, .2, 2, .5), pecho: pesa(RECTAS, 1.38, .26, 0, .9), arriba: pesa(RECTAS, 1.98, .08, -4, .7) };
 const EN_PIE = { musloI: [.06, -1, .02], piernaI: [.03, -1, -.03], musloD: [-.06, -1, .02], piernaD: [-.03, -1, -.03], torso: [0, 0, 0], cabeza: [0, 0, 0], raiz: [0, 0, 0], mueve: [0, 0, 0] };
 const SENTADO = { musloI: [.13, .25, 1], piernaI: [.05, -.55, .8], musloD: [-.13, .25, 1], piernaD: [-.05, -.55, .8], torso: [-7, 0, 0], cabeza: [10, 0, 0], alto: .5, raiz: [0, 0, 0], mueve: [0, 0, 0] };
 const ATRAS = { manoI: [.05, .95, -.2], manoD: [-.05, .95, -.2], codoI: [1, 0, -.8], codoD: [-1, 0, -.8], puno: 25 };
@@ -49,6 +53,15 @@ export const CATALOGO = {
     [.14, { manoI: [.2, 1.3, .2], manoD: [-.04, 1.44, .66], codoI: [.6, -1, 0], codoD: [-.8, -.3, 0], puno: 90, torso: [8, 18, 0], cabeza: [0, -8, 0] }], [.45, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }]], t) },
   // Guardia (botón derecho con un arma blanca): puños o arma a la altura de la cara
   guardia: { torso: 1, f: t => ({ manoI: [.13, 1.5, .3], manoD: [-.15, 1.46, .26], codoI: [.5, -1, .1], codoD: [-.5, -1, .1], puno: 95, torso: [6 + sin(t * 3), 0, 0], cabeza: [4, 0, 0] }) },
+  // Acciones de misión (el personaje se coloca y las hace: no se puede mover hasta acabar)
+  // Pesas: coge la barra del suelo, la sube al pecho, la empuja por encima de la cabeza y la vuelve a bajar (ciclo de 4 s)
+  pesas: { f: t => claves([[0, PESA.suelo], [.9, PESA.cadera], [1.5, PESA.pecho], [2.2, PESA.arriba], [2.8, PESA.pecho], [3.4, PESA.cadera], [4, PESA.suelo]], t % 4) },
+  // Cargar: agacharse, coger, levantar a la cadera y dejar (ciclo de 3 s)
+  cargar: { f: t => claves([[0, PESA.suelo], [1, PESA.cadera], [2, PESA.cadera], [3, PESA.suelo]], t % 3) },
+  // Caja fuerte: de pie frente a la rueda, girándola con la derecha
+  caja: { f: t => ({ ...EN_PIE, pieLibre: .6, torso: [8, 0, 0], cabeza: [6, sin(t * .7) * 6, 0], manoI: [.12, 1.22, .42], manoD: [-.06 + .03 * cos(t * 3), 1.28 + .04 * sin(t * 3), .46], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 45 }) },
+  // Registrar: agachado, rebuscando con las dos manos
+  registrar: { f: t => ({ ...AGACHADO, torso: [34, sin(t * 1.3) * 10, 0], cabeza: [-16, sin(t * 1.3) * 12, 0], manoI: [.18 + .06 * sin(t * 4), .55, .45], manoD: [-.18 + .06 * sin(t * 4 + 2), .55, .45], codoI: [.6, 0, -1], codoD: [-.6, 0, -1], puno: 30 }) },
   // Excavar de rodillas, a manos o con la cuchara/pala
   excavar: { f: t => ({ ...AGACHADO, torso: [42, 0, 0], cabeza: [-14, 0, 0], manoI: [.1, .42 + .12 * sin(t * 7), .52], manoD: [-.1, .42 + .12 * sin(t * 7 + PI), .52], codoI: [.5, 0, -1], codoD: [-.5, 0, -1], puno: 75 }) },
   rendirse: { f: t => ({ manoI: [.34, 1.78, .08], manoD: [-.34, 1.78, .08], codoI: [1, -.3, .1], codoD: [-1, -.3, .1], giroI: 60, giroD: -60, puno: 4, torso: [sin(t * 2), 0, 0], cabeza: [6, 0, 0] }) },

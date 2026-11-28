@@ -55,7 +55,7 @@ export class HistoriaJuego {
   dormir() { this.ley.di('Duermes. Amanece en Cala Negra.'); this.sonido?.pon('mensaje'); const r = siguienteFase(this.e); if (r === 'condena') return this.acabar('condena'); this._ponFase(); }
   // Después de cada capítulo: lo que cambian las decisiones
   postMision() {
-    const M = this.marcas, e = this.e, j = this.jug;
+    const M = this.marcas, e = this.e, j = this.jug; for (const p of [...this.presos, this.flaco]) p.modo = null;
     e.banda = M.h_norte ? 'norte' : M.h_hermandad ? 'hermandad' : M.h_solo ? 'solo' : e.banda;
     if (M.h_confisca) { delete M.h_confisca; j.inv.armas = j.inv.armas.filter(a => !['pincho', 'porra', 'navaja'].includes(a)); j.equipa('punos'); this.ley.di('Te han requisado las armas.'); }
     if (M.h_tunel_flaco && !e.tunelFlaco) { e.tunelFlaco = true; e.tunel = Math.min(100, e.tunel + 30); this.ley.di('El túnel del Flaco os ahorra mucho trabajo: +30 %.'); }
@@ -77,6 +77,8 @@ export class HistoriaJuego {
     const mia = this.e.banda, malos = this.presos.filter(p => p.viva && (mia === 'norte' || mia === 'hermandad' ? p.banda && p.banda !== mia : p.banda)); if (!malos.length) return;
     const n = 1 + (this.e.dia > 3 ? 1 : 0); for (const p of malos.slice(0, n)) { p.hostil = true; p.vida = 60; } this.ley.di('¡Te atacan en el patio! Defiéndete (clic izquierdo).'); this.sonido?.pon('grito', malos[0]);
   }
+  // Para las decisiones de los capítulos: quién es quién
+  actores() { Object.assign(this.mm.actores, { cuervo: this.presos[0], moncho: this.presos[3], flaco: this.flaco }); }
   tiene(id) { const i = this.jug.inv; return (i.armas || []).includes(id) || (i.herramientas || []).includes(id) || (i.materiales?.[id] || 0) > 0; }
   // ---- Cada fotograma ----
   paso(dt, camPos, cuadro, misActiva) {
@@ -94,6 +96,7 @@ export class HistoriaJuego {
     for (const p of this.presos) {
       if (!p.activa) continue;
       if (p.estado === 'caida') { p.enGuardia = false; p.guarda = 0; p.t += dt; if (p.t > 9) { p.alza('ruta'); p.hostil = false; p.vida = 100; } }
+      else if (p.modo === 'rehen') p.para(dt); // lo está usando una decisión (habla, se queda quieto…)
       else if (p.hostil) {
         p.guarda = Math.max(0, (p.guarda || 0) - dt); p.enGuardia = p.guarda > 0; // en guardia: no pega
         const d = p.enGuardia ? Math.hypot(j.x - p.x, j.z - p.z) : p.ve_(j.x, j.z, j.modo === 'herido' ? 0 : 3.2, dt, this.ciudad); if (p.enGuardia) { p.para(dt); p.mira(j.x, j.z, dt); }

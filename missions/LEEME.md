@@ -24,3 +24,9 @@ Cada misión es un grafo: `inicio` y `pasos`. Todo paso lleva `tipo` y, salvo `f
 
 
 Misiones opcionales: `secundarias/` (en la ciudad) y `carcel/` (en Cala Negra). Llevan `libre: true` y `punto` [x, z] (dónde se empiezan); las de la cárcel, `carcel: true`, coordenadas de la cárcel (x ≈ 2100) y solo `mensaje` (no `dialogo`). Efecto extra: `condena` (s de cárcel, + o −). `tests/fase9.mjs` las recorre.
+
+## Decisiones y tareas que pasan de verdad
+- `decision.durante`: lo que ocurre mientras decides, a cámara lenta y con la cámara mirando: `{"quien": "rehen1", "corre": [x, z]}` (o `"anda"`), `lento` (0.12 por defecto).
+- `opcion.accion`: lo que hace tu personaje al elegir: `hablar`, `mano` (va y le da la mano), `espalda` (le da la espalda y se va; `metros`), `disparoTecho`, `matar`, `reducir` (`por: "companeros"` lo reducen ellos mientras sigues; si no, vas tú), `alarma` (le dejas llegar), `irA` (`a: [x, z]`). `quien`: el actor.
+- Actores con nombre: `poner.actores: [[nombre, x, z, grados, anim]]`; en los interiores, los de `gente` se llaman `rehen0`, `rehen1`…; en Cala Negra, `flaco`, `cuervo` y `moncho`.
+- `mantener.anim` (`pesas`, `caja`, `registrar`, `cargar`): al llegar, el personaje se coloca (`desde` [x, z], mirando a `mira`) y hace la tarea sin poder moverse. `barra`: qué barra de pesas coge (cárcel).
