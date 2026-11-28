@@ -49,4 +49,13 @@ for (const id of caps) {
   console.log(`${id} «${m.titulo}» · ${n} ramas`);
 }
 for (const k of ['h_norte', 'h_hermandad', 'h_solo', 'h_flaco_amigo', 'h_juntos', 'h_tunel_flaco', 'h_confisca', 'h_camion', 'h_fuga_camion', 'h_chivato']) assert(vistas[k], 'decisión inalcanzable: ' + k);
+// ---- Todas las decisiones pasan de verdad: suceso a cámara lenta o acción en el mundo, con actores que existen ----
+{ const TIPOS = ['hablar', 'mano', 'espalda', 'disparoTecho', 'matar', 'reducir', 'alarma', 'irA', 'huir', 'rendirse', 'empujar', 'dejarIr', 'frenar', 'acelerar'], FIJOS = /^(rehen\d|comp\d|flaco|cuervo|moncho|toro|salvatierra)$/;
+  let n = 0; for (const d of ['missions', 'missions/secundarias', 'missions/carcel', 'missions/historia']) for (const f of fs.readdirSync(new URL('../' + d, import.meta.url)).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+    const m = lee(`${d}/${f}`), propios = new Set(Object.values(m.pasos).flatMap(q => [...(q.actores || []).map(a => Array.isArray(a) ? a[0] : a.nombre)]));
+    for (const [id, q] of Object.entries(m.pasos)) if (q.tipo === 'decision') { n++; assert(q.durante || q.opciones.some(o => o.accion), `${m.id}.${id}: decisión sin suceso ni acción`);
+      for (const quien of [q.durante?.quien, ...q.opciones.map(o => o.accion?.quien)].filter(Boolean)) assert(propios.has(quien) || FIJOS.test(quien), `${m.id}.${id}: actor desconocido ${quien}`);
+      for (const o of q.opciones) if (o.accion) assert(TIPOS.includes(o.accion.tipo), `${m.id}.${id}: acción desconocida ${o.accion.tipo}`); }
+  }
+  console.log(n, 'decisiones, todas con suceso o acción'); }
 console.log('OK fase 10');

@@ -14,7 +14,7 @@ const N_COCHES = [0, 1, 2, 3, 3, 4]; // coches persiguiendo por estrella
 const PUESTOS = [
   { tipo: 'paisano', ruta: [[-99, 66], [-99, 96], [-66, 98]] }, { tipo: 'paisano', ruta: [[-62, 62], [-62, 95]] },
   { tipo: 'policia', ruta: [[-32.4, 32.4], [32.4, 32.4]] }, { tipo: 'policia', ruta: [[32.4, -32.4], [32.4, 30]] },
-  { tipo: 'policia', ruta: [[-112.4, 112.4], [-47.6, 112.4]] }, { tipo: 'policia', ruta: [[30, 214], [140, 214]] },
+  { tipo: 'policia', ruta: [[-112.4, 112.4], [-47.6, 112.4]] }, { tipo: 'policia', ruta: [[60, 214], [140, 214]] }, /* no empieza en el punto de control del despacho (30, 214) */
 ];
 export class Ley {
   constructor(o) { // escena, ciudad, coches, jug, peatones, trafico, mod

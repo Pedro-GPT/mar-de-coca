@@ -37,7 +37,11 @@
      "efectos": {
       "marca": "m5_centro"
      },
-     "sig": "prep"
+     "sig": "prep",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "costa",
@@ -46,7 +50,11 @@
      "efectos": {
       "marca": "m5_costa"
      },
-     "sig": "prep"
+     "sig": "prep",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "nada",
@@ -57,7 +65,23 @@
       "confianza": -3,
       "marca": "m5_centro"
      },
-     "sig": "prep"
+     "sig": "prep",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "salvatierra",
+      "metros": 3
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "salvatierra",
+     "tipo": "lider",
+     "rel": [
+      0,
+      1.7
+     ],
+     "anim": "hablar"
     }
    ]
   },
@@ -166,7 +190,10 @@
      "id": "parar",
      "texto": "Parar y ofrecer 300 €",
      "resumen": "Sobornaste a una patrulla con el cargamento detrás",
-     "sig": "soborno"
+     "sig": "soborno",
+     "accion": {
+      "tipo": "frenar"
+     }
     },
     {
      "id": "acelerar",
@@ -175,7 +202,10 @@
      "efectos": {
       "marca": "m5_ruido"
      },
-     "sig": "persecucion"
+     "sig": "persecucion",
+     "accion": {
+      "tipo": "acelerar"
+     }
     },
     {
      "id": "nada",
@@ -186,7 +216,10 @@
       "marca": "m5_ruido",
       "confianza": -5
      },
-     "sig": "persecucion"
+     "sig": "persecucion",
+     "accion": {
+      "tipo": "frenar"
+     }
     }
    ]
   },
@@ -327,7 +360,12 @@
       "confianza": 2,
       "marca": "m5_mozo"
      },
-     "sig": "volver"
+     "sig": "volver",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "mozo",
+      "reaccion": "rendirse"
+     }
     },
     {
      "id": "pagar",
@@ -337,7 +375,11 @@
       "dinero": -500,
       "confianza": 5
      },
-     "sig": "volver"
+     "sig": "volver",
+     "accion": {
+      "tipo": "mano",
+      "quien": "mozo"
+     }
     },
     {
      "id": "nada",
@@ -348,9 +390,28 @@
       "confianza": -5,
       "marca": "m5_ruido"
      },
-     "sig": "volver"
+     "sig": "volver",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "mozo",
+      "metros": 4
+     }
     }
-   ]
+   ],
+   "actores": [
+    {
+     "nombre": "mozo",
+     "rel": [
+      0.5,
+      2.8
+     ],
+     "anim": "hablar"
+    }
+   ],
+   "durante": {
+    "quien": "mozo",
+    "acerca": true
+   }
   },
   "recuento": {
    "tipo": "mantener",

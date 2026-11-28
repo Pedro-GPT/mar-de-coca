@@ -29,7 +29,11 @@
      "efectos": {
       "marca": "silencio"
      },
-     "sig": "plan2"
+     "sig": "plan2",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "bruto",
@@ -39,7 +43,23 @@
      "efectos": {
       "marca": "bruto"
      },
-     "sig": "plan2"
+     "sig": "plan2",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra",
+      "seg": 1.6
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "salvatierra",
+     "tipo": "lider",
+     "rel": [
+      0,
+      1.7
+     ],
+     "anim": "hablar"
     }
    ]
   },
@@ -53,7 +73,12 @@
      "texto": "El rojo, aparcado en la puerta",
      "peor": true,
      "resumen": "Dejaste el coche a la vista en la puerta del banco",
-     "sig": "cocheRojo"
+     "sig": "cocheRojo",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra",
+      "seg": 1.6
+     }
     },
     {
      "id": "gris",
@@ -62,7 +87,22 @@
      "efectos": {
       "marca": "coche_oculto"
      },
-     "sig": "cocheGris"
+     "sig": "cocheGris",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "salvatierra",
+     "tipo": "lider",
+     "rel": [
+      0,
+      1.7
+     ],
+     "anim": "hablar"
     }
    ]
   },
@@ -99,7 +139,12 @@
      "efectos": {
       "marca": "ruta_norte"
      },
-     "sig": "grupo"
+     "sig": "grupo",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra",
+      "seg": 1.6
+     }
     },
     {
      "id": "poligono",
@@ -108,7 +153,22 @@
      "efectos": {
       "marca": "ruta_poligono"
      },
-     "sig": "grupo"
+     "sig": "grupo",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "salvatierra",
+     "tipo": "lider",
+     "rel": [
+      0,
+      1.7
+     ],
+     "anim": "hablar"
     }
    ]
   },
@@ -424,7 +484,11 @@
       "marca": "rubio_contento",
       "dinero": -300
      },
-     "sig": "como"
+     "sig": "como",
+     "accion": {
+      "tipo": "mano",
+      "quien": "comp1"
+     }
     },
     {
      "id": "firme",
@@ -433,7 +497,11 @@
      "efectos": {
       "confianza": 5
      },
-     "sig": "como"
+     "sig": "como",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "comp1"
+     }
     },
     {
      "id": "echar",
@@ -443,7 +511,12 @@
       "marca": "rubio_enemigo",
       "dinero": 500
      },
-     "sig": "pelea"
+     "sig": "pelea",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "comp1",
+      "metros": 4
+     }
     },
     {
      "id": "nada",
@@ -454,9 +527,18 @@
       "confianza": -10,
       "dinero": -500
      },
-     "sig": "como"
+     "sig": "como",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "comp1",
+      "seg": 1
+     }
     }
-   ]
+   ],
+   "durante": {
+    "quien": "comp1",
+    "acerca": true
+   }
   },
   "pelea": {
    "tipo": "mensaje",

@@ -130,13 +130,19 @@
      "id": "pasar",
      "texto": "Pasar el control con calma",
      "resumen": "Pasaste el control con la maleta en el maletero",
-     "sig": "calma"
+     "sig": "calma",
+     "accion": {
+      "tipo": "frenar"
+     }
     },
     {
      "id": "rodear",
      "texto": "Rodearlo por el polígono",
      "resumen": "Rodeaste el control por el polígono",
-     "sig": "rodeo"
+     "sig": "rodeo",
+     "accion": {
+      "tipo": "acelerar"
+     }
     },
     {
      "id": "nada",
@@ -146,7 +152,10 @@
      "efectos": {
       "marca": "m8_ruido"
      },
-     "sig": "persecucion"
+     "sig": "persecucion",
+     "accion": {
+      "tipo": "acelerar"
+     }
     }
    ]
   },
@@ -258,19 +267,33 @@
      "id": "pagar",
      "texto": "Darle 500 € al escolta",
      "resumen": "Sobornaste al escolta del juez",
-     "sig": "pagaEscolta"
+     "sig": "pagaEscolta",
+     "accion": {
+      "tipo": "mano",
+      "quien": "escolta"
+     }
     },
     {
      "id": "turno",
      "texto": "Esperar al cambio de turno",
      "resumen": "Esperaste al cambio de turno del escolta",
-     "sig": "turno"
+     "sig": "turno",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "escolta",
+      "metros": 4
+     }
     },
     {
      "id": "detras",
      "texto": "Colarte por la parte de atrás",
      "resumen": "Te colaste en casa del juez por detrás",
-     "sig": "detras"
+     "sig": "detras",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "escolta",
+      "metros": 3
+     }
     },
     {
      "id": "nada",
@@ -281,9 +304,28 @@
       "marca": "m8_ruido",
       "confianza": -5
      },
-     "sig": "despacho"
+     "sig": "despacho",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "escolta"
+     }
     }
-   ]
+   ],
+   "actores": [
+    {
+     "nombre": "escolta",
+     "rel": [
+      0.3,
+      2.4
+     ],
+     "anim": "quieto",
+     "tipo": "policia"
+    }
+   ],
+   "durante": {
+    "quien": "escolta",
+    "acerca": true
+   }
   },
   "pagaEscolta": {
    "tipo": "si",
@@ -371,7 +413,11 @@
       "marca": "juez_comprado",
       "confianza": 5
      },
-     "sig": "acepta"
+     "sig": "acepta",
+     "accion": {
+      "tipo": "mano",
+      "quien": "juez"
+     }
     },
     {
      "id": "grabar",
@@ -381,7 +427,11 @@
       "marca": "juez_comprado",
       "confianza": 10
      },
-     "sig": "acepta"
+     "sig": "acepta",
+     "accion": {
+      "tipo": "mano",
+      "quien": "juez"
+     }
     },
     {
      "id": "amenazar",
@@ -390,7 +440,12 @@
      "efectos": {
       "marca": "m8_ruido"
      },
-     "sig": "alarma"
+     "sig": "alarma",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "juez",
+      "reaccion": "rendirse"
+     }
     },
     {
      "id": "nada",
@@ -401,7 +456,22 @@
       "confianza": -10,
       "marca": "m8_ruido"
      },
-     "sig": "alarma"
+     "sig": "alarma",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "juez",
+      "metros": 4
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "juez",
+     "rel": [
+      0,
+      2.2
+     ],
+     "anim": "hablar"
     }
    ]
   },

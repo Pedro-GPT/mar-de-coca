@@ -8,7 +8,7 @@ import { Acciones, barraEnManos } from './acciones.js';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export class MundoMision {
   constructor(o) { // escena, ciudad, coches, jug, ley, cine, decide, en, mod, ui, sonido, partida
-    Object.assign(this, o); this.mundo = { jug: this.jug, ley: this.ley }; this.esperas = []; this.objetivo = ''; this.punto = null; this.msg = null; this.progreso = 0; this.companeros = []; this.rivales = []; this.vars = {}; this.int = null; this.actores = {}; this.acc = new Acciones(this);
+    Object.assign(this, o); this.mundo = { jug: this.jug, ley: this.ley }; this.esperas = []; this.objetivo = ''; this.punto = null; this.msg = null; this.progreso = 0; this.companeros = []; this.rivales = []; this.vars = {}; this.int = null; this.actores = {}; this.acc = new Acciones(this); this.extras = [];
     this.banda = Array.from({ length: 8 }, (_, k) => new Persona(this.escena, this.mod, 'banda', k * 3 + 2)); this.ley.extra = this.banda; this.ley._pers = null;
     const m = new THREE.MeshBasicMaterial({ color: 0xf0a93b, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false, fog: false }); this.haz = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 30, 24, 1, true).translate(0, 15, 0), m); this.haz.visible = false; this.escena.add(this.haz);
     const de = this.ley.interaccion.bind(this.ley); this.ley.interaccion = (j, en) => this._interaccion(j, en) || (!this.int && de(j, en));
@@ -24,7 +24,7 @@ export class MundoMision {
     return m;
   }
   _libre() { const p = this.banda.find(q => !q.activa); if (!p) throw new Error('No quedan personajes de misión'); p.modo = null; return p; }
-  despeja() { this.actores = {}; for (const p of this.banda) p.quita(); this.companeros = []; this.rivales = []; this.gente = []; if (this.int && this.int !== 'prision') this._fuera(); } // de la cárcel solo se sale al cumplir o al fugarse
+  despeja() { this.actores = {}; for (const p of this.extras) p.quita(); this.extras = []; for (const p of this.banda) p.quita(); this.companeros = []; this.rivales = []; this.gente = []; if (this.int && this.int !== 'prision') this._fuera(); } // de la cárcel solo se sale al cumplir o al fugarse
   paso(dt) {
     this.dt = dt; const j = this.jug;
     if (this.punto) { this.haz.visible = !this.int || this.punto[0] > 1000; this.haz.position.set(this.punto[0], 0, this.punto[1]); const r = Math.max(1.2, Math.min(6, this.radio || 2)); this.haz.scale.set(r, this.int ? .08 : 1, r); this.haz.rotation.y += dt; } else this.haz.visible = false;
@@ -47,7 +47,18 @@ export class MundoMision {
   async tener(n) { this.objetivo = n.objetivo; await this.hasta(() => [].concat(n.item).some(i => this.historia.tiene(i))); this._fin(); }
   async mensaje(n) { this.sonido.pon('mensaje'); this.msg = { quien: n.quien || 'Ayuda', texto: n.texto, t: n.dur || 7 }; }
   // Decisión: mientras decides, el mundo va a cámara lenta y pasa algo de verdad (n.durante); al elegir, se hace (opción.accion)
+  // Actores de una decisión: {nombre, rel: [lado, delante] respecto a ti (o en: [x, z]), anim, tipo: 'policia' | 'lider'}
+  ponActores(lista) {
+    const j = this.jug, f = { x: Math.sin(j.th), z: Math.cos(j.th) }, d = { x: Math.cos(j.th), z: -Math.sin(j.th) };
+    for (const a of lista || []) {
+      if (this.actores[a.nombre]?.activa) continue;
+      let p; if (a.tipo === 'lider') p = this.cine.lider; else if (a.tipo === 'policia') { this.polis ||= [0, 1, 2].map(k => new Persona(this.escena, this.mod, 'policia', 60 + k)); p = this.polis.find(q => !q.activa); } else p = this._libre();
+      if (!p) continue; const [x, z] = a.en || [j.x + d.x * a.rel[0] + f.x * a.rel[1], j.z + d.z * a.rel[0] + f.z * a.rel[1]], q = { x, z }; this.ciudad.col.resolver(q, .35);
+      p.pon(q.x, q.z); p.modo = 'rehen'; p.fija = a.anim || 'quieto'; p.th = Math.atan2(j.x - q.x, j.z - q.z); this.actores[a.nombre] = p; if (a.tipo) this.extras.push(p);
+    }
+  }
   async decision(n) {
+    this.ponActores(n.actores);
     if (n.durante) this.acc.durante(n.durante); this.lento = n.durante ? (n.durante.lento || .12) : null;
     const o = await this.decide(n); this.lento = null;
     const a = o.accion || (n.con && this.actores[n.con] && { tipo: 'hablar', quien: n.con }); if (a) await this.acc.haga(a, n.durante); this.foco = null; return o;
@@ -108,7 +119,7 @@ export class MundoMision {
   // Cambios del mundo: coche, companeros, calor, quitar…
   async poner(n) {
     if (n.coche) { const [x, z, g] = n.coche, c = new Coche(this.escena, x, z, (g || 0) * Math.PI / 180, parseInt((n.color || '#2b2f33').slice(1), 16)); c.robado = true; c.y = this.ciudad.suelo(x, z); c.pinta(.02); this.coches.filter(o => o.misionV).forEach(o => { if (o !== this.jug.coche && dist(o, this.jug) > 40) { this.coches.splice(this.coches.indexOf(o), 1); o.quita(); } }); c.misionV = true; for (const o of [...this.coches]) if (o !== this.jug.coche && !o.misionV && dist(o, c) < 6) { if (o.trafico) this.ley.trafico.suelta(o); this.coches.splice(this.coches.indexOf(o), 1); o.quita(); } this.coches.push(c); }
-    if (n.companeros != null) { while (this.companeros.length < n.companeros) { const p = this._libre(); p.pon(this.jug.x - 1.5 + this.companeros.length * 3, this.jug.z + 1.5); p.modo = 'sigue'; p.vida = 300; this.companeros.push(p); } while (this.companeros.length > n.companeros) this.companeros.pop().quita(); }
+    if (n.companeros != null) { while (this.companeros.length < n.companeros) { const p = this._libre(); p.pon(this.jug.x - 1.5 + this.companeros.length * 3, this.jug.z + 1.5); p.modo = 'sigue'; p.vida = 300; this.actores['comp' + this.companeros.length] = p; this.companeros.push(p); } while (this.companeros.length > n.companeros) this.companeros.pop().quita(); }
     if (n.estrellas != null) { const U = [0, 1, 25, 60, 110, 180]; this.ley.b.calor = n.suma ? Math.max(this.ley.b.calor, U[n.estrellas]) : U[n.estrellas]; this.ley.b.ultima = { x: this.jug.x, z: this.jug.z }; this.ley.b.desc = { ropa: this.jug.ropa, coche: this.jug.coche }; this.ley.b.tSin = 0; if (n.estrellas) this.ley.visto = 1; }
     for (const [nombre, x, z, g, anim] of n.actores || []) { const p = this._libre(); p.pon(x, z); p.modo = 'rehen'; p.fija = anim || 'quieto'; p.th = (g || 0) * Math.PI / 180; this.actores[nombre] = p; }
     if (n.quitaPaisano != null) { const p = this.ley.paisanos[n.quitaPaisano]; p.quita(); p.vuelve = 400; }
@@ -122,6 +133,7 @@ export class MundoMision {
   // ---- Comportamiento de los personajes de misión ----
   _gente(dt) {
     const j = this.jug;
+    for (const p of this.extras) if (p.activa) { if (p.modo === 'corre') { if (p.ve_(p.meta[0], p.meta[1], p.velMeta || 4, dt, this.ciudad) < .5) p.para(dt); } else p.para(dt); p.dibuja(dt, this.ciudad, this.cam.cam.position, 0); }
     for (const p of this.banda) {
       if (!p.activa) continue; p.t += dt; p.cad = Math.max(0, p.cad - dt); p.apunta = false;
       if (p.estado === 'caida') { if (p.levanta && p.t > p.levanta) p.alza('ataca'); else if (p.t > 25 && p.modo !== 'sigue') p.quita(); continue; }

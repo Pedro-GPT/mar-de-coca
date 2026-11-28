@@ -232,7 +232,12 @@
       "confianza": 10,
       "marca": "nico_entregado"
      },
-     "sig": "escolta"
+     "sig": "escolta",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "nico",
+      "reaccion": "rendirse"
+     }
     },
     {
      "id": "libre",
@@ -242,7 +247,11 @@
       "confianza": -5,
       "marca": "nico_libre"
      },
-     "sig": "huye"
+     "sig": "huye",
+     "accion": {
+      "tipo": "dejarIr",
+      "quien": "nico"
+     }
     },
     {
      "id": "doble",
@@ -252,7 +261,11 @@
       "confianza": 5,
       "marca": "nico_doble"
      },
-     "sig": "doble"
+     "sig": "doble",
+     "accion": {
+      "tipo": "mano",
+      "quien": "nico"
+     }
     },
     {
      "id": "nada",
@@ -263,7 +276,22 @@
       "confianza": -10,
       "marca": "m6_ruido"
      },
-     "sig": "escapa"
+     "sig": "escapa",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "nico",
+      "seg": 1.2
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "nico",
+     "rel": [
+      0,
+      3
+     ],
+     "anim": "rendirse"
     }
    ]
   },

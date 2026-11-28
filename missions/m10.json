@@ -324,19 +324,31 @@
      "texto": "Ir a la nave, como te ha dicho",
      "peor": true,
      "resumen": "Acudiste a la cita de Salvatierra",
-     "sig": "tIr"
+     "sig": "tIr",
+     "accion": {
+      "tipo": "hablar",
+      "seg": 1
+     }
     },
     {
      "id": "huir",
      "texto": "Correr al muelle y marcharte",
      "resumen": "Decidiste huir de Salvatierra",
-     "sig": "tHuir"
+     "sig": "tHuir",
+     "accion": {
+      "tipo": "huir",
+      "metros": 8
+     }
     },
     {
      "id": "delatar",
      "texto": "Ir a comisaría y delatarlo",
      "resumen": "Delataste a Salvatierra",
-     "sig": "tComi"
+     "sig": "tComi",
+     "accion": {
+      "tipo": "espalda",
+      "metros": 4
+     }
     }
    ]
   },
@@ -461,13 +473,21 @@
      "id": "aceptar",
      "texto": "Aceptar el trono",
      "resumen": "Aceptaste ocupar el lugar de Salvatierra",
-     "sig": "oPrep"
+     "sig": "oPrep",
+     "accion": {
+      "tipo": "mano",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "irse",
      "texto": "Pedirle que te deje marchar",
      "resumen": "Pediste dejar la organización",
-     "sig": "oIrse"
+     "sig": "oIrse",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "delatar",
@@ -476,7 +496,12 @@
      "efectos": {
       "marca": "traidor"
      },
-     "sig": "tTestigo"
+     "sig": "tTestigo",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "salvatierra",
+      "metros": 5
+     }
     },
     {
      "id": "nada",
@@ -486,7 +511,23 @@
      "efectos": {
       "confianza": -60
      },
-     "sig": "tCoche"
+     "sig": "tCoche",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra",
+      "seg": 1
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "salvatierra",
+     "tipo": "lider",
+     "rel": [
+      0,
+      1.7
+     ],
+     "anim": "hablar"
     }
    ]
   },
@@ -751,13 +792,21 @@
      "id": "huir",
      "texto": "Correr hacia la lancha",
      "resumen": "Intentaste huir en la lancha",
-     "sig": "muelle"
+     "sig": "muelle",
+     "accion": {
+      "tipo": "huir",
+      "quien": "poli1",
+      "metros": 10
+     }
     },
     {
      "id": "rendirse",
      "texto": "Rendirte",
      "resumen": "Te entregaste en el muelle",
-     "sig": "prision"
+     "sig": "prision",
+     "accion": {
+      "tipo": "rendirse"
+     }
     },
     {
      "id": "delatar",
@@ -766,16 +815,48 @@
      "efectos": {
       "marca": "traidor"
      },
-     "sig": "tTestigo"
+     "sig": "tTestigo",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "poli1"
+     }
     },
     {
      "id": "nada",
      "texto": "Quedarte quieto",
      "peor": true,
      "resumen": "Te quedaste paralizado en la trampa",
-     "sig": "prision"
+     "sig": "prision",
+     "accion": {
+      "tipo": "rendirse",
+      "seg": 1.5
+     }
     }
-   ]
+   ],
+   "actores": [
+    {
+     "nombre": "poli1",
+     "tipo": "policia",
+     "rel": [
+      -2,
+      7
+     ],
+     "anim": "quieto"
+    },
+    {
+     "nombre": "poli2",
+     "tipo": "policia",
+     "rel": [
+      2.5,
+      6.5
+     ],
+     "anim": "quieto"
+    }
+   ],
+   "durante": {
+    "quien": "poli1",
+    "acerca": true
+   }
   },
   "muelle": {
    "tipo": "interactuar",

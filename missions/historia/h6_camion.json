@@ -39,14 +39,22 @@
      "id": "quedarse",
      "texto": "Seguir con el túnel",
      "resumen": "Preferiste tu túnel al camión de la banda",
-     "sig": "fin"
+     "sig": "fin",
+     "accion": {
+      "tipo": "espalda",
+      "metros": 3
+     }
     },
     {
      "id": "nada",
      "texto": "Dudar demasiado",
      "peor": true,
      "resumen": "Dudaste y el camión se fue sin ti",
-     "sig": "fin"
+     "sig": "fin",
+     "accion": {
+      "tipo": "hablar",
+      "seg": 1
+     }
     }
    ]
   },

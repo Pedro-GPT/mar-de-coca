@@ -37,7 +37,11 @@
      "efectos": {
       "marca": "m7_refuerzos"
      },
-     "sig": "prep"
+     "sig": "prep",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "solo",
@@ -46,7 +50,11 @@
      "efectos": {
       "confianza": 3
      },
-     "sig": "prep"
+     "sig": "prep",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "salvatierra"
+     }
     },
     {
      "id": "nada",
@@ -56,7 +64,23 @@
      "efectos": {
       "confianza": -5
      },
-     "sig": "prep"
+     "sig": "prep",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "salvatierra",
+      "metros": 3
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "salvatierra",
+     "tipo": "lider",
+     "rel": [
+      0,
+      1.7
+     ],
+     "anim": "hablar"
     }
    ]
   },
@@ -198,7 +222,12 @@
      "efectos": {
       "marca": "m7_info"
      },
-     "sig": "info"
+     "sig": "info",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "rendido",
+      "reaccion": "rendirse"
+     }
     },
     {
      "id": "soltar",
@@ -207,7 +236,11 @@
      "efectos": {
       "confianza": 3
      },
-     "sig": "sirenas"
+     "sig": "sirenas",
+     "accion": {
+      "tipo": "dejarIr",
+      "quien": "rendido"
+     }
     },
     {
      "id": "policia",
@@ -216,7 +249,12 @@
      "efectos": {
       "marca": "m7_policia"
      },
-     "sig": "sirenas"
+     "sig": "sirenas",
+     "accion": {
+      "tipo": "reducir",
+      "por": "jugador",
+      "quien": "rendido"
+     }
     },
     {
      "id": "nada",
@@ -226,7 +264,22 @@
      "efectos": {
       "confianza": -5
      },
-     "sig": "sirenas"
+     "sig": "sirenas",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "rendido",
+      "metros": 4
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "rendido",
+     "rel": [
+      0.5,
+      2.6
+     ],
+     "anim": "rendirse"
     }
    ]
   },

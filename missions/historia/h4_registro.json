@@ -28,13 +28,22 @@
      "efectos": {
       "marca": "h_suerte"
      },
-     "sig": "suerte"
+     "sig": "suerte",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "funcionario",
+      "metros": 2
+     }
     },
     {
      "id": "flaco",
      "texto": "Dárselo al Flaco para que lo esconda",
      "resumen": "Le diste tus cosas al Flaco en el registro",
-     "sig": "flaco"
+     "sig": "flaco",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "flaco"
+     }
     },
     {
      "id": "tirar",
@@ -43,7 +52,12 @@
      "efectos": {
       "marca": "h_confisca"
      },
-     "sig": "banda"
+     "sig": "banda",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "funcionario",
+      "metros": 6
+     }
     },
     {
      "id": "nada",
@@ -56,9 +70,29 @@
        "h_parte": true
       }
      },
-     "sig": "banda"
+     "sig": "banda",
+     "accion": {
+      "tipo": "hablar",
+      "quien": "funcionario",
+      "seg": 1.2
+     }
     }
-   ]
+   ],
+   "actores": [
+    {
+     "nombre": "funcionario",
+     "rel": [
+      0,
+      6
+     ],
+     "anim": "quieto",
+     "tipo": "policia"
+    }
+   ],
+   "durante": {
+    "quien": "funcionario",
+    "acerca": true
+   }
   },
   "suerte": {
    "tipo": "si",

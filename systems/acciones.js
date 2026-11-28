@@ -31,6 +31,8 @@ export class Acciones {
     const p = this.actor(d.quien); if (!p) return; this.mm.foco = p;
     if (d.corre) { p.modo = 'corre'; p.meta = d.corre; p.velMeta = d.vel || 4.2; }
     else if (d.anda) { p.modo = 'corre'; p.meta = d.anda; p.velMeta = 1.4; }
+    else if (d.acerca) { const j = this.jug, a = Math.atan2(p.x - j.x, p.z - j.z); p.modo = 'corre'; p.meta = [j.x + Math.sin(a) * 1.3, j.z + Math.cos(a) * 1.3]; p.velMeta = d.vel || 1.4; } // se te acerca
+    else if (d.huye) { const j = this.jug, a = Math.atan2(p.x - j.x, p.z - j.z); p.modo = 'corre'; p.meta = [p.x + Math.sin(a) * 20, p.z + Math.cos(a) * 20]; p.velMeta = 4.5; } // sale corriendo
   }
   // Después de elegir: lo hace. Devuelve una promesa (la misión sigue cuando acaba; "reducir" con compañeros sigue a la vez)
   async haga(a, d) {
@@ -58,6 +60,13 @@ export class Acciones {
       } break;
       case 'alarma': if (p && d?.corre) { p.velMeta = 4.2; await this.mm.hasta(() => Math.hypot(p.x - d.corre[0], p.z - d.corre[1]) < .6); para('quieto'); this.mm.sonido.pon('alarma'); } break;
       case 'irA': await this.anda(a.a[0], a.a[1], a.mira); break;
+      case 'huir': { const ang = p ? Math.atan2(j.x - p.x, j.z - p.z) : j.th; if (p) para('quieto'); await this.anda(j.x + Math.sin(ang) * (a.metros || 10), j.z + Math.cos(ang) * (a.metros || 10), null, 5); break; }
+      case 'rendirse': await this.haz('rendirse', a.seg || 2.5, donde); break;
+      case 'empujar': if (p) { await this.anda(p.x - Math.sin(Math.atan2(p.x - j.x, p.z - j.z)) * 1, p.z - Math.cos(Math.atan2(p.x - j.x, p.z - j.z)) * 1, donde, 2.6); j.anim.ponTorso('golpe', .05, true); this.mm.sonido.pon('golpe', p); p.modo = null; p.derriba(2.5); await this.haz(null, 1, donde); } break;
+      case 'dejarIr': if (p) { const ang = Math.atan2(p.x - j.x, p.z - j.z); p.modo = 'corre'; p.meta = [p.x + Math.sin(ang) * 25, p.z + Math.cos(ang) * 25]; p.velMeta = 4.5; } await this.haz('hablar', 1.2, donde); break;
+      // En el coche: frenar (hasta parar) o pisar a fondo
+      case 'frenar': { const c = j.coche; if (c) await this.mm.hasta(dt => { c.vx *= Math.exp(-dt * 3); c.vz *= Math.exp(-dt * 3); return Math.hypot(c.vx, c.vz) < .4; }); break; }
+      case 'acelerar': { const c = j.coche; if (c) { c.vx += Math.sin(c.th) * 9; c.vz += Math.cos(c.th) * 9; } break; }
     }
   }
   // Mantener con animación: se coloca en el sitio y la hace (sin moverse) hasta que la barra se llena

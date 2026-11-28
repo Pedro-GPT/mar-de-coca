@@ -70,7 +70,11 @@
       "marca": "c_respeto",
       "condena": -15
      },
-     "sig": "acaba"
+     "sig": "acaba",
+     "accion": {
+      "tipo": "hablar",
+      "seg": 2
+     }
     },
     {
      "id": "guardias",
@@ -80,14 +84,33 @@
       "condena": -60,
       "marca": "c_chivato"
      },
-     "sig": "acaba"
+     "sig": "acaba",
+     "accion": {
+      "tipo": "espalda",
+      "quien": "chivato",
+      "metros": 5
+     }
     },
     {
      "id": "nada",
      "texto": "Romperlas y callar",
      "peor": true,
      "resumen": "Rompiste las notas y no dijiste nada",
-     "sig": "acaba"
+     "sig": "acaba",
+     "accion": {
+      "tipo": "hablar",
+      "seg": 1.2
+     }
+    }
+   ],
+   "actores": [
+    {
+     "nombre": "chivato",
+     "rel": [
+      0.4,
+      2.6
+     ],
+     "anim": "quieto"
     }
    ]
   },
