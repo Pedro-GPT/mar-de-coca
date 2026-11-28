@@ -5,6 +5,8 @@ import { Coche } from './coche.js';
 import { ve } from './percepcion.js';
 import { Cancelada } from './misiones.js';
 import { Acciones, barraEnManos } from './acciones.js';
+// Nombres de los diálogos → actores con nombre (los de Cala Negra los pone historiaJuego.actores)
+const QUIEN = { 'El Flaco': 'flaco', 'Flaco': 'flaco', 'El Cuervo': 'cuervo', 'Moncho': 'moncho', 'El Alcaide': 'alcaide', 'El Martillo': 'martillo', 'La Bestia': 'bestia', 'El Ogro': 'ogro', 'El Toro': 'toro', 'Salvatierra': 'salvatierra' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export class MundoMision {
   constructor(o) { // escena, ciudad, coches, jug, ley, cine, decide, en, mod, ui, sonido, partida
@@ -16,7 +18,7 @@ export class MundoMision {
   get dinero() { return this.jug.dinero; } get estrellas() { return this.ley.b.estrellas; }
   // ---- Esperas por fotograma ----
   hasta(f) { return new Promise((r, x) => this.esperas.push({ f, r, x })); }
-  corta() { const e = this.esperas; this.esperas = []; for (const q of e) q.x(new Cancelada()); this.punto = null; this.e = null; this.objetivo = ''; this.progreso = 0; this.jug.vendiendo = false; this.msg = null; this.jug.auto = null; this.foco = null; this.lento = null; }
+  corta() { if (this.plano) { this.plano = null; this.jug.auto = null; } const e = this.esperas; this.esperas = []; for (const q of e) q.x(new Cancelada()); this.punto = null; this.e = null; this.objetivo = ''; this.progreso = 0; this.jug.vendiendo = false; this.msg = null; this.jug.auto = null; this.foco = null; this.lento = null; }
   // Punto cercano desde el que un obstáculo tapa al jugador
   _cobertura(p, j) {
     let m = null, b = 1e9; const o = { x: j.x, y: 1.4, z: j.z };
@@ -40,7 +42,46 @@ export class MundoMision {
   async escena(n) { await this.cine.pon(n.escena, { ...this.vars, ...n.vars, rendido: n.rendido }); }
   async llamada(n) { this.sonido.pon('telefono'); for (const [quien, texto] of n.lineas) { const t = 1.6 + texto.length * .05; this.msg = { quien: '📞 ' + quien, texto, t }; let q = 0; await this.hasta(dt => (q += dt) > t); } }
   // Conversación en subtítulos (sirve en la cárcel, donde no hay escenas de calle)
-  async charla(n) { this.sonido.pon('mensaje'); for (const [quien, texto] of n.lineas) { const t = 1.8 + texto.length * .055; this.msg = { quien, texto, t }; let q = 0; await this.hasta(dt => (q += dt) > t); } }
+  // Charla cara a cara (a pie): el otro se pone delante de ti y la cámara hace plano y contraplano por encima del hombro
+  // del que escucha, con bandas negras. n.con: id del actor que habla (o {Nombre: id}) cuando el nombre no basta
+  async charla(n) {
+    this.sonido.pon('mensaje'); const j = this.jug, gente = new Map();
+    if (j.modo === 'pie' && n.cara !== false) for (const [q] of n.lineas) if (q !== 'Tú' && !gente.has(q)) { const p = this._interlocutor(q, n.con); if (p) gente.set(q, p); }
+    const otros = [...new Set(gente.values())], antes = otros.length && this._juntar(otros);
+    try {
+      for (const [quien, texto] of n.lineas) {
+        const t = 1.8 + texto.length * .055; this.msg = { quien, texto, t };
+        if (antes) { const habla = quien === 'Tú' ? j : gente.get(quien) || otros[0]; this.plano = { habla, oye: habla === j ? otros[0] : j, quien, texto }; for (const p of otros) p.fija = p === habla ? 'hablar' : 'quieto'; }
+        let q = 0; await this.hasta(dt => (q += dt) > t);
+      }
+    } finally { if (antes) this._suelta(otros, antes); }
+  }
+  _interlocutor(quien, con) {
+    if (con?.anim) return con; // una persona directamente (encargos de Cala Negra)
+    const id = (typeof con === 'string' ? con : con?.[quien]) || QUIEN[quien], p = id && this.actores[id];
+    if (p?.activa && p.viva !== false) return p;
+    const c = this.historia?.cercano?.(quien); return c?.activa ? c : null; // «Funcionario», «Preso»…: el más cercano
+  }
+  // Pone a los que hablan delante de ti (si están lejos, «llegan» en el corte de cámara) y te deja quieto mirándolos
+  _juntar(otros) {
+    const j = this.jug, antes = { auto: j.auto, l: otros.map(p => ({ modo: p.modo, fija: p.fija })) }, a = otros[0];
+    if (Math.hypot(a.x - j.x, a.z - j.z) > 3) { const q = { x: j.x + Math.sin(j.th) * 1.35, z: j.z + Math.cos(j.th) * 1.35 }; this.ciudad.col.resolver(q, .35); a.x = q.x; a.z = q.z; }
+    const th = Math.atan2(a.x - j.x, a.z - j.z); j.th = th; const d = Math.hypot(a.x - j.x, a.z - j.z); if (d < 1.1 || d > 1.8) { a.x = j.x + Math.sin(th) * 1.35; a.z = j.z + Math.cos(th) * 1.35; }
+    otros.slice(1).forEach((p, k) => { const s = k % 2 ? -1 : 1, g = th + s * .75; p.x = j.x + Math.sin(g) * 1.6; p.z = j.z + Math.cos(g) * 1.6; });
+    for (const p of otros) { p.modo = 'rehen'; p.fija = 'quieto'; p.vel = 0; p.th = Math.atan2(j.x - p.x, j.z - p.z); }
+    j.auto = () => { j.vel = 0; j.anim.pon(this.plano?.habla === j ? 'hablar' : 'quieto', .3); };
+    return antes;
+  }
+  _suelta(otros, antes) {
+    const j = this.jug; otros.forEach((p, k) => Object.assign(p, antes.l[k])); j.auto = antes.auto; this.plano = null;
+    this.cam.yaw = Math.atan2(otros[0].x - j.x, otros[0].z - j.z); // la cámara vuelve detrás de ti, mirando al otro
+  }
+  // Cámara de la charla: por encima del hombro del que escucha, mirando a la cara del que habla
+  encuadra(c) {
+    const { habla, oye } = this.plano, cab = (p) => p.esq ? p.esq.huesos[p.esq.idx.Head].getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(p.x, 1.6, p.z);
+    const a = cab(habla), b = cab(oye), f = a.clone().sub(b).setY(0).normalize(), r = new THREE.Vector3(f.z, 0, -f.x);
+    c.position.copy(b).addScaledVector(f, -.62).addScaledVector(r, .36).y += .1; c.lookAt(a.x, a.y - .04, a.z); c.fov = 40; c.updateProjectionMatrix();
+  }
   // Pelea cuerpo a cuerpo (modo historia): la lleva historiaJuego.js. true si ganas
   async pelea(n) { if (n.jugadorEn) { this.punto = null; await this.acc.anda(n.jugadorEn[0], n.jugadorEn[1], n.rivales[0], 2.2); } this._marca(n); this.historia.empiezaPelea(n); const r = await this.hasta(() => this.historia.estadoPelea()); this.historia.acabaPelea(); this._fin(); return r === 'gana'; }
   // Espera a que tengas algo (arma, herramienta o material). n.item: id o lista de ids

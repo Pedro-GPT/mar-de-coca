@@ -1,7 +1,7 @@
 // Personas controladas por IA: peatones, policías de uniforme, de paisano y unidad especial
 import * as THREE from 'three';
 import { creaPersona } from './cargaPersonaje.js';
-import { ponUniforme, arreglaCuerpo } from './uniforme.js';
+import { ponUniforme, arreglaCuerpo, ponCamisetaPreso } from './uniforme.js';
 import { creaArma } from './arma.js';
 import { difAng, XS, ZS } from './rutas.js';
 import { CATALOGO } from '../animations/catalogo.js';
@@ -10,6 +10,13 @@ export const ROPA = [{}, { outfit_top: '#7a3030', outfit_bottom: '#404048', vang
 const TOPS = ['#ffffff', '#b05a48', '#5878a0', '#d0b060', '#607850', '#8a5a80', '#404448', '#c8c0b0'], BOT = ['#ffffff', '#404858', '#8a7860', '#303030'];
 const e = (l, k) => l[k % l.length];
 // Pañuelo en la cabeza (bandas de la cárcel): un aro de tela pegado al hueso de la cabeza
+// Uniforme de preso liso: quita la textura del traje (chaqueta, pajarita, flor) y el gorro; queda solo el color
+export function vistePreso(p, colores) {
+  p.tinte(colores);
+  p.g.traverse(o => { if (!o.isMesh) return; const n = o.name.toLowerCase(); if (n.includes('headwear')) o.visible = false;
+    if (n.includes('outfit_top') || n.includes('outfit_bottom')) for (const m of [].concat(o.material)) if (m.map) { m.map = null; m.needsUpdate = true; } });
+  if (p.tipo !== 'fuerte' && !p._camiseta) { p._camiseta = true; ponCamisetaPreso(p.esq, colores.outfit_top || '#e8e4da'); }
+}
 export function ponPanuelo(p, color) {
   const h = p.esq.huesos[p.esq.idx.Head], es = 1 / h.getWorldScale(new THREE.Vector3()).x, m = new THREE.Mesh(new THREE.TorusGeometry(.105, .022, 6, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: .9 }));
   const inv = h.getWorldQuaternion(new THREE.Quaternion()).invert(); m.quaternion.copy(inv); m.position.set(0, .1, .01).applyQuaternion(inv).multiplyScalar(es); m.scale.setScalar(es); h.add(m); return m;

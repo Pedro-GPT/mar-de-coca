@@ -76,3 +76,14 @@ export function ponUniforme(esq, k = 0) {
   pon(H('Hips'), new THREE.CylinderGeometry(.014, .014, .34, 8), CUERO, cx + .02, cad - .1, ccz - .02);
   for (const x of [.09, .05]) pon(H('Hips'), new THREE.BoxGeometry(.03, .075, .03), CUERO, x, cad + .03, ccz + cz * .93);
 }
+// Camiseta de preso encima del traje del cuerpo provisional: tapa solapas, pajarita y flor (que son parte de la malla).
+// Va pegada al pecho y al cuello como el chaleco de policía; color: el de la camiseta del uniforme
+export function ponCamisetaPreso(esq, color) {
+  const M = mat({ color, roughness: .95, side: THREE.DoubleSide }), P = (k) => esq.repP[esq.idx[k]], pecho = esq.huesos[esq.pecho];
+  const pon = (hueso, geo, x, y, z) => { const o = new THREE.Mesh(geo, M); o.position.set(x, y, z); o.castShadow = true; esq.raiz.add(o); o.updateMatrixWorld(true); hueso.attach(o); return o; };
+  const cad = P('Hips').y, hom = P('LBrazo').y, at = (k) => hom + (cad - hom) * k;
+  const med = [.05, .3, .6, .9].map(k => { const b = seccion(esq, at(k), .03, .2); return { x: Math.min(.2, Math.max(.13, (b.max.x - b.min.x) / 2)), zc: (b.max.z + b.min.z) / 2, z: (b.max.z - b.min.z) / 2 }; });
+  const zc = med.reduce((s, m) => s + m.zc, 0) / med.length, gr = .02, rz = Math.max(...med.map(m => m.z)) + gr;
+  pon(pecho, casco([[at(1.04), med[3].x + gr, rz * .95], [at(.9), med[3].x + gr, rz], [at(.6), med[2].x + gr, rz], [at(.3), med[1].x + gr, rz], [at(.05), med[0].x + gr * .6, rz * .96], [at(-.06), .12, rz * .8], [at(-.12), .085, .085]]), 0, 0, zc);
+  const cu = P('Neck'); pon(esq.huesos[esq.padre[esq.idx.Neck]] || pecho, casco([[cu.y - .075, .105, .105], [cu.y - .03, .082, .086]]), 0, 0, cu.z + .01); // cuello redondo (tapa la pajarita)
+}

@@ -4,11 +4,12 @@
 // Si pegas a cualquiera, se cabrea y te pega (a un guardia: vienen todos). Los de tu banda te defienden.
 // El Alcaide, loco perdido, monta peleas privadas de noche en el ring del patio con sus luchadores (el Martillo, la Bestia y el Ogro).
 import * as THREE from 'three';
-import { Persona, ponPanuelo } from './gente.js';
+import { Persona, ponPanuelo, vistePreso } from './gente.js';
 import { X, FASES, CAPITULOS, TUNEL, SITIO, RING, LUCHADORES, MATERIAL_SITIOS, nuevoEstado, fase, queda, avanza, siguienteFase, cava, pillado, guardiaEn, teOye, seAcerca, herramienta, finalTunel } from './historia.js';
 import { recoge } from './fabricar.js';
 import { reloj } from './carcel.js';
 import { pelear, levantar, sangrar, quitaSangre, separar } from './peleaIA.js';
+import { VidaCarcel } from './vidaCarcel.js';
 const BANDA = { norte: { nombre: 'Norte', panuelo: 0x2f5fb0, sitio: [X + 17, -7] }, hermandad: { nombre: 'Hermandad', panuelo: 0xb02626, sitio: [X - 7, 18] } };
 const PATIO = [[-14, -6], [-6, 2], [4, -8], [12, 2], [6, 12], [-10, 16], [0, 20], [16, 18], [-20, -10], [20, -10]];
 const UNIFORME = [{ outfit_top: '#e8e4da', outfit_bottom: '#e07b2a', footwear: '#2a2a2a' }, { outfit_top: '#e07b2a', outfit_bottom: '#e07b2a', footwear: '#2a2a2a' }];
@@ -19,9 +20,9 @@ export class HistoriaJuego {
   constructor(o) {
     Object.assign(this, o, { activa: false, e: null, pelea: null, noche: 0, tHerido: 0 });
     // Presos: todos con uniforme (camiseta blanca o naranja y pantalón naranja); las bandas, con pañuelo
-    const pon = (k, banda) => { const p = new Persona(o.escena, o.mod, 'civil', 30 + k); p.preso = true; p.banda = banda; p.tinte(UNIFORME[k % 2]); if (banda) ponPanuelo(p, BANDA[banda].panuelo); return p; };
+    const pon = (k, banda) => { const p = new Persona(o.escena, o.mod, 'civil', 30 + k); p.preso = true; p.banda = banda; vistePreso(p, UNIFORME[k % 2]); if (banda) ponPanuelo(p, BANDA[banda].panuelo); return p; };
     this.presos = [0, 1, 2].map(k => pon(k, 'norte')).concat([3, 4, 5].map(k => pon(k, 'hermandad')), [6, 7].map(k => pon(k, null)));
-    this.flaco = new Persona(o.escena, o.mod, 'civil', 41); this.flaco.tinte(UNIFORME[0]); this.flaco.preso = true; this.flaco.esFlaco = true;
+    this.flaco = new Persona(o.escena, o.mod, 'civil', 41); vistePreso(this.flaco, UNIFORME[0]); this.flaco.preso = true; this.flaco.esFlaco = true;
     // Luchadores del Alcaide: musculados como tú
     this.luchadores = Object.fromEntries(Object.entries(LUCHADORES).map(([id, l], k) => { const p = new Persona(o.escena, o.mod, 'fuerte', k); Object.assign(p, { preso: true, luchador: id, nombre: l.nombre, fuerza: l.fuerza, vidaMax: l.vida }); return [id, p]; }));
     this.alcaide = new Persona(o.escena, o.mod, 'civil', 44); this.alcaide.tinte({ outfit_top: '#3a3a40', outfit_bottom: '#2a2a30', footwear: '#111' });
@@ -36,11 +37,19 @@ export class HistoriaJuego {
       if (p.guardia) { for (const g of this.guardias) if (g.activa) { g.hostil = true; g.objetivo = null; } if (!this._avisoGuardia) { this._avisoGuardia = true; this.ley.di('¡Has pegado a un guardia! Vienen todos a por ti.'); } return; }
       if (!cae) { p.hostil = true; p.objetivo = null; }
       if (p.esFlaco && !this.marcas.h_flaco_dolido) { this.marcas.h_flaco_dolido = true; this.ley.di('El Flaco no se lo esperaba de ti.'); }
+      if (p.modo === 'rehen' && !p.guardia && this.vida.todos.includes(p)) p.modo = null; // el Yunque o el Tahúr: deja lo suyo y pelea
       this._llamaAliados(p);
     };
+    this.vida = new VidaCarcel(this); // trabajos, pesas, pulsos, dados, Ramos y encargos
   }
   get marcas() { return this.partida.marcas; }
-  get todos() { return [...this.presos, this.flaco, ...this.guardias, ...Object.values(this.luchadores)]; }
+  get todos() { return [...this.presos, this.flaco, ...this.guardias, ...Object.values(this.luchadores), ...(this.vida?.todos || [])]; }
+  // El más cercano para una charla con alguien sin nombre fijo («Funcionario», «Guardia», «Preso», «Funcionario Ramos»…)
+  cercano(quien) {
+    const j = this.jug, v = this.vida; if (v && quien === v.ramos.apodo) return v.ramos; if (v && quien === v.yunque.apodo) return v.yunque; if (v && quien === v.tahur.apodo) return v.tahur;
+    const l = /Funcionario|Guardia/.test(quien) ? [...this.guardias, this.ronda] : /Preso/.test(quien) ? this.presos.filter(p => !p.hostil) : this.presos.filter(p => p.apodo === quien);
+    return l.filter(p => p.activa && p.viva).sort((a, b) => dist(a, j) - dist(b, j))[0] || null;
+  }
   // ---- Empezar / guardar / acabar ----
   empezar(g) {
     const j = this.jug; this.e = g?.estado ? { ...g.estado } : nuevoEstado(); this.partida.marcas = { ...(g?.marcas || {}) }; this.partida.decisiones = [...(g?.decisiones || [])];
@@ -51,7 +60,7 @@ export class HistoriaJuego {
     this._ponFase(true);
   }
   guardar() { this.guarda?.({ v: 1, estado: this.e, marcas: this.marcas, decisiones: this.partida.decisiones, inv: this.jug.inv, arma: this.jug.armaId, vida: Math.max(40, this.jug.vida) }); }
-  acabar(clave) { if (!this.activa) return; this.activa = false; this.e.final = clave; this.ambiente(0); this.alFinal?.(clave); }
+  acabar(clave) { if (!this.activa) return; this.activa = false; this.jug.fuerza = 1; for (const p of this.vida.todos) p.quita(); this.e.final = clave; this.ambiente(0); this.alFinal?.(clave); }
   // ---- Fases del día ----
   _ponFase() {
     for (const p of this.todos) quitaSangre(p);
@@ -69,6 +78,7 @@ export class HistoriaJuego {
     if (this.marcas.h_chivato) this.flaco.quita(); else { const [x, z] = noche ? [X - 4.6, -17.6] : [X - 4, 4]; this.flaco.pon(x, z); }
     for (const m of this.mats) m.g.visible = m.hay && !noche;
     this.guardar();
+    if (this.vida.encargo?.tipo === 'esconder' && !this.mm.e) this.mm.punto = null; this.vida.ponFase(f.id);
     const cap = CAPITULOS[this.e.dia]?.[f.id]; if (cap && !this.e.hechos[cap]) { this.e.hechos[cap] = true; this.correMision(cap); }
   }
   _enCelda(p) { return p.x > SITIO.celdaMin[0] && p.x < SITIO.celdaMax[0] && p.z > SITIO.celdaMin[1] && p.z < SITIO.celdaMax[1]; }
@@ -158,7 +168,7 @@ export class HistoriaJuego {
       p.dibuja(dt, this.ciudad, camPos, cuadro);
     }
     separar(this.todos.concat(this.alcaide));
-    this._mision = misActiva; this._peleaSuelta();
+    this._mision = misActiva; this._peleaSuelta(); this.vida.paso(dt, misActiva);
     // Materiales: lo que coges vuelve a aparecer con el tiempo (de día, unos 75 s), para seguir fabricando
     if (!noche) for (const m of this.mats) if (!m.hay && (m.t = (m.t || 0) + dt) > 75) { m.hay = true; m.t = 0; m.g.visible = true; }
     // Túnel visible
@@ -188,6 +198,7 @@ export class HistoriaJuego {
       if (dist(j, cama) < 1.5) { j.aviso = 'E: dormir hasta mañana'; if (en.pulsada('KeyE')) this.dormir(); return true; }
       return false;
     }
+    if (!this._mision && this.vida.interaccion(j, en)) return true;
     const m = this.mats.find(m => m.hay && dist(j, m) < 1.4); if (m) { j.aviso = `E: coger ${m.id === 'sabana' ? 'la sábana' : 'esto'} (${m.id})`; if (en.pulsada('KeyE')) { m.hay = false; m.g.visible = false; this.ley.di(recoge(j.inv, m.id) + ' · Esc → Fabricar'); this.sonido?.pon('compra'); } return true; }
     return false;
   }
@@ -198,6 +209,7 @@ export class HistoriaJuego {
     if (M.h_flaco_amigo) l.push({ titulo: 'El Flaco', texto: M.h_juntos ? 'Os fugaréis juntos' : M.h_flaco_dolido ? 'Le pegaste: no se fía de ti' : 'Te debe una' });
     if (e.caza) l.push({ titulo: `Te busca la ${e.caza === 'norte' ? 'banda del Norte' : 'Hermandad'}`, texto: 'Te atacarán cada día en el patio. Los de tu banda te defienden' });
     if (M.h_luchador) l.push({ titulo: 'Luchador del Alcaide', texto: `${['h_ring1', 'h_ring2', 'h_ring3'].filter(k => M[k]).length} de 3 combates ganados` });
+    if (fase(e).id !== 'noche') l.push(...this.vida.tareas());
     if (M.h_camion && !e.hechos.h6_camion) l.push({ titulo: 'El camión de la lavandería', texto: 'Mañana por la mañana, en la lavandería' });
     return l;
   }

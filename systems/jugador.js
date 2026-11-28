@@ -114,7 +114,7 @@ export class Jugador {
       else if (ATAQUES.includes(a.torso) && !a.torsoTerminado) { }
       else if (guardia) a.ponTorso('guardia', .12);
       else if (!['impacto', 'encender', 'calada', ...ATAQUES].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
-      if (this.tGolpe > 0 && (this.tGolpe -= dt) <= 0) { this.sonido?.pon('golpe'); this.mundo?.golpe?.(this, this.esp); } /* el golpe llega cuando el brazo baja */
+      if (this.tGolpe > 0 && (this.tGolpe -= dt) <= 0) { this.sonido?.pon('golpe'); this.mundo?.golpe?.(this, this.fuerza > 1 ? { ...this.esp, dano: this.esp.dano * this.fuerza } : this.esp); } /* fuerza: las pesas de Cala Negra */ /* el golpe llega cuando el brazo baja */
     }
     else if (recarga) { }
     else {

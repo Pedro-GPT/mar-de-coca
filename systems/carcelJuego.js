@@ -1,13 +1,13 @@
 // La cárcel jugable: te metes en tu celda, andas por el patio con los demás presos y los guardias vigilan.
 // Sales al cumplir la condena (o antes si te fugas con la misión «La fuga»). Las cuentas están en carcel.js
-import { Persona } from './gente.js';
+import { Persona, vistePreso } from './gente.js';
 import { pelear, levantar, sangrar, quitaSangre, separar } from './peleaIA.js';
 import { CARCEL, Condena } from './carcel.js';
 const PATIO = [[-14, -6], [-6, 2], [4, -8], [12, 2], [6, 12], [-10, 16], [0, 20], [16, 18], [-20, -10], [20, -10]], GUARDIAS = [[0, 22, Math.PI], [13, 8, -Math.PI / 2], [0, -12, 0]];
 export class CarcelJuego {
   constructor({ escena, mod, ciudad, jug, ley, mm, sonido }) {
     Object.assign(this, { ciudad, jug, ley, mm, sonido, activa: false, condena: null });
-    this.presos = Array.from({ length: 8 }, (_, k) => { const p = new Persona(escena, mod, 'civil', 20 + k); p.tinte({ outfit_top: k % 3 ? '#e8e4da' : '#e07b2a', outfit_bottom: '#e07b2a' }); return p; });
+    this.presos = Array.from({ length: 8 }, (_, k) => { const p = new Persona(escena, mod, 'civil', 20 + k); vistePreso(p, { outfit_top: k % 3 ? '#e8e4da' : '#e07b2a', outfit_bottom: '#e07b2a' }); return p; });
     this.presos.forEach(p => { p.preso = true; }); this.guardias = GUARDIAS.map((_, k) => { const g = new Persona(escena, mod, 'policia', 10 + k); g.preso = true; g.guardia = true; return g; });
     // Golpes: a quién puedes pegar aquí y cómo se lo toman (el que recibe se cabrea; si pegas a un guardia, vienen todos)
     ley.objetivosGolpe = () => this.activa ? [...this.presos, ...this.guardias].filter(p => p.activa) : [];
