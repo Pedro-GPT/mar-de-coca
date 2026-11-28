@@ -1,4 +1,5 @@
 # Mar de Coca
+Jugar en el navegador: https://pedro-gpt.github.io/mar-de-coca/ (Chrome o Firefox de ordenador; ratón y teclado).
 Ubuntu: `cd mar-de-coca && python3 tests/servidor.py` y abrir http://localhost:8130 (Chrome o Firefox).
 Necesita internet (Three.js r160 y modelo provisional se cargan de la red).
 
