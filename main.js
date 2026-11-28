@@ -17,7 +17,12 @@ import { UiCine } from './ui/cine.js';
 import { Misiones, Cancelada } from './systems/misiones.js';
 import { MundoMision } from './systems/mundoMision.js';
 import { Hud } from './ui/hud.js';
-import { Menu, pantallaTienda } from './ui/menu.js';
+import { Menu, pantallaTienda, eligePersonaje } from './ui/menu.js';
+import { pintaInventario } from './ui/inventario.js';
+import { RECETAS, MATERIALES, fabricar, falta as faltaReceta, tiene as tieneReceta } from './systems/fabricar.js';
+import { valorBotin } from './systems/robo.js';
+import { elegido, desbloqueado, nuevosDesbloqueos } from './systems/personajes.js';
+import { TITULAR } from './systems/carnet.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
 import { Calle } from './systems/calle.js';
 import { Robo } from './systems/roboCasa.js';
@@ -44,9 +49,13 @@ async function arranca() {
   const ciudad = creaCiudad(escena), coches = [];
   for (const [x, z, th, c] of [[-68, 124.4, 1.571, 0x7d2b27], [-115.6, 70, 0, 0x31526b], [-124.4, 20, 3.142, 0xc9c5bb], [-44.4, 90, 3.142, 0x2c2f31], [-160, 124.4, 1.571, 0x6b7a4b], [-10, 44.4, 1.571, 0x1f2d3d], [44.4, 10, 0, 0xb9bcbd], [60, 35.6, -1.571, 0x8b1e1e], [160, 44.4, 1.571, 0xd0cfc9], [204.4, 80, 0, 0x4b4f52], [60, 204.4, 1.571, 0x35506e], [-150, 204.4, 1.571, 0xc49a3c], [-35.6, -320, 0, 0x565b3f], [70, -565.5, 1.571, 0x24384d]]) coches.push(new Coche(escena, x, z, th, c));
   $('carga').textContent = 'Cargando personas…';
-  const mod = await cargaModelos(), per = creaPersona(mod.prota, { sinClips: params.has('sinclips'), extra: mod.extra });
+  // Personaje elegido (opciones guardadas) y los que hay (models/personajes.json)
+  let almacen = null; try { almacen = window.localStorage; } catch { }
+  const opIni = leeOpciones(almacen), personajes = await fetch('models/personajes.json').then(r => r.json()).catch(() => []), yo = elegido(personajes, opIni.personaje, opIni.desbloqueos) || { id: 'pedro', nombre: 'Pedro' };
+  if (yo.carnet) Object.assign(TITULAR, yo.carnet);
+  const mod = await cargaModelos(yo.archivo), per = creaPersona(mod.prota, { sinClips: params.has('sinclips'), extra: mod.extra });
   const en = new Entrada(lienzo), cam = new Camara(cam3, ciudad.col), jug = new Jugador(escena, ciudad, per, coches), hud = new Hud(ciudad);
-  jug.suyo = coches[0]; if (!per.url.startsWith('http')) jug.boca = { f: .14, y: .045 }; // personaje propio (cara humana)
+  jug.suyo = coches[0]; if (yo.boca) jug.boca = yo.boca; // dónde va el cigarrillo según la cara del personaje
   const peatones = new Peatones(escena, mod, ciudad), trafico = new Trafico(escena, ciudad, coches), ley = new Ley({ escena, ciudad, coches, jug, peatones, trafico, mod });
   jug.mundo = ley; trafico.alChocar = (c) => { if (jug.coche) ley._conductor(c); };
   let pausa = true, ultimo = 0, fps = 60;
@@ -88,7 +97,7 @@ async function arranca() {
         if (!paso) { await entreMisiones(m); hud.cartel(m.titulo, 'Misión ' + (i + 1)); Object.assign(control, { x: 30, z: 214 }); if (jug.modo === 'pie') { jug.x = 30; jug.z = 214; } mis.control = null; }
         const r = await mis.corre(m, paso || m.inicio); paso = null;
         if (r.final) { await finDe(r.final, m); i = 0; continue; }
-        hud.cartel('Misión completada', { limpio: 'Éxito limpio', problemas: 'Éxito con problemas', traicion: 'Has traicionado a Salvatierra' }[r.resultado], 6); sonido.pon('logro'); i++; partida.siguiente = i; ley.limpia({ x: 30, z: 214 }); Object.assign(control, { x: 30, z: 214 }); const mio = jug.inv.coches.at(-1); if (mio) sacaCoche(mio, 24, 204.6); autoguarda();
+        hud.cartel('Misión completada', { limpio: 'Éxito limpio', problemas: 'Éxito con problemas', traicion: 'Has traicionado a Salvatierra' }[r.resultado], 6); sonido.pon('logro'); i++; partida.siguiente = i; desbloquea(i); ley.limpia({ x: 30, z: 214 }); Object.assign(control, { x: 30, z: 214 }); const mio = jug.inv.coches.at(-1); if (mio) sacaCoche(mio, 24, 204.6); autoguarda();
       }
     } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error de misión: ' + e.message); } }
   }
@@ -100,7 +109,7 @@ async function arranca() {
     const n = partida.atracos || 0; j.aviso = 'E: atracar el banco · ' + (n ? `${n + 1}.º atraco: más vigilancia` : 'el primero'); if (en.pulsada('KeyE')) atracoLibre(); return true;
   };
   const robo = new Robo({ escena, D: cine.D, jug, ley, mm, sonido });
-  const carcel = new CarcelJuego({ escena, mod, ciudad, jug, ley, mm, sonido }); carcel.soldado = per.url.startsWith('http'); mm.mundo.carcel = carcel;
+  const carcel = new CarcelJuego({ escena, mod, ciudad, jug, ley, mm, sonido }); carcel.soldado = !!yo.ropaPreso || per.url.startsWith('http'); mm.mundo.carcel = carcel;
   // Misiones secundarias (en la ciudad) y de la cárcel: opcionales, se empiezan en su círculo con E
   const cargaLista = async (d) => (await Promise.all((await (await fetch(d + 'indice.json')).json()).map(f => fetch(d + f).then(r => r.json())))).map(valida);
   const libres = [...await cargaLista('missions/secundarias/'), ...await cargaLista('missions/carcel/')];
@@ -155,6 +164,9 @@ async function arranca() {
     if (jug.ropa !== antes) ley.di(ley.visto > .2 ? 'Te han visto cambiarte: no sirve de disfraz.' : 'Ropa cambiada.');
     autoguarda();
   };
+  // Personajes: desbloqueos (para siempre, en las opciones) y elección
+  function desbloquea(hechas) { const n = nuevosDesbloqueos(personajes, op.desbloqueos, hechas); if (!n.length) return; op.desbloqueos.push(...n); guardaOpciones(guardado, op); for (const id of n) hud.cartel('¡Personaje desbloqueado!', personajes.find(p => p.id === id).nombre + ' · cámbialo en el menú', 7); }
+  const cambiaPersonaje = async () => { $('portada').hidden = true; const id = await eligePersonaje(personajes.map(p => ({ ...p, bloqueado: !desbloqueado(p, op.desbloqueos), como: p.desbloqueo?.texto })), yo.id); $('portada').hidden = false; if (id) { op.personaje = id; guardaOpciones(guardado, op); location.reload(); } };
   const op = leeOpciones(guardado), alCambiar = (k) => {
     if (k) sonido.arranca(); sonido.ajusta(op.volumen / 100, op.musica / 100); cam.sens = .0022 * op.sensibilidad;
     if (!k || k === 'calidad') { const q = CALIDADES[op.calidad]; ren.setPixelRatio(Math.min(devicePixelRatio, q.ppp)); ajusta(); luz.castShadow = !!q.sombra; if (q.sombra && luz.shadow.mapSize.x !== q.sombra) { luz.shadow.mapSize.set(q.sombra, q.sombra); luz.shadow.map?.dispose(); luz.shadow.map = null; } trafico.n = q.trafico; }
@@ -165,9 +177,32 @@ async function arranca() {
   const menuInicio = () => {
     const g = carga(guardado, LIM), b = [];
     if (g) b.push([`Continuar · misión ${g.siguiente + 1}: ${lista[g.siguiente].titulo}`, () => empieza(g)]);
-    b.push(['Nueva partida', () => { borra(guardado); empieza(nueva()); }, g && '¿Borrar la guardada? Pulsa otra vez']); menu.pinta(per.url.startsWith('http') ? 'Personaje provisional' : per.url, b);
+    b.push(['Nueva partida', () => { borra(guardado); empieza(nueva()); }, g && '¿Borrar la guardada? Pulsa otra vez']); b.push([`Personaje: ${yo.nombre}`, cambiaPersonaje]); menu.pinta(`Juegas con ${yo.nombre}`, b);
+    if (g) desbloquea(g.siguiente);
   };
-  const menuPausa = () => menu.pinta('Pausa', [['Seguir jugando', () => juega()], ['Ver mi carnet', async () => { $('portada').hidden = true; await ui.carnet(jug.puntos, null, fotoCarnet); $('portada').hidden = false; }], ['Salir al menú', () => location.reload(), 'Se pierde la misión en curso. Pulsa otra vez']]);
+  // ---- Inventario (Esc) ----
+  function datosInventario() {
+    const i = jug.inv, tareas = [], objetos = [];
+    if (carcel.activa) tareas.push({ titulo: 'Cala Negra', texto: `Te quedan ${carcel.condena.texto} de condena. Habla con los presos (círculos blancos)` });
+    if (partida.siguiente < lista.length) tareas.push({ titulo: `Misión ${partida.siguiente + 1}: ${lista[partida.siguiente].titulo}`, texto: mis.activa && !mis.activa.libre ? (mm.objetivo || 'En curso') : 'Ve a ver a Salvatierra a la oficina del puerto' });
+    for (const m of libres) if (disponible(m)) tareas.push({ titulo: (m.carcel ? 'Cárcel: ' : 'Secundaria: ') + m.titulo, texto: m.carcel ? 'Círculo blanco en el patio' : `${m.punto[0] > 1000 ? '' : ciudad.zonaDe(m.punto[0], m.punto[1])} · cuadrado amarillo en el mapa` });
+    if (pendientes(jug)) tareas.push({ titulo: 'Comisaría', texto: `Te quitarán ${pendientes(jug)} puntos del carnet cuando venga la policía` });
+    if (jug.puntos <= 0) tareas.push({ titulo: 'Carnet retirado', texto: 'Sácatelo otra vez en la autoescuela (círculo amarillo)' });
+    if (i.botin?.length) tareas.push({ titulo: 'Botín sin vender', texto: `${i.botin.length} objetos (unos ${valorBotin(i.botin)} €): mercado negro, en el polígono` });
+    if (i.paquetes) tareas.push({ titulo: 'Mercancía', texto: `${i.paquetes} paquetes: véndelos a la gente por la calle (mantén E)` });
+    tareas.push({ titulo: 'Banco del Litoral', texto: `${partida.atracos || 0} atracos hechos${partida.atracos ? ' · el próximo, con más vigilancia' : ''}` });
+    if (i.tabaco) objetos.push({ nombre: `Tabaco ×${i.tabaco}`, texto: 'T: fumar' }); if (i.paquetes) objetos.push({ nombre: `Mercancía ×${i.paquetes}` }); if (i.botin?.length) objetos.push({ nombre: `Robado ×${i.botin.length}`, texto: i.botin.map(o => o.nombre).join(', ') });
+    if (i.coches?.length) objetos.push({ nombre: 'Coches', texto: i.coches.map(c => COCHES[c].nombre).join(', ') }); if (i.abogado) objetos.push({ nombre: 'Abogado contratado' }); for (const h of i.herramientas || []) objetos.push({ nombre: RECETAS[h]?.nombre || h });
+    const armas = ['punos', ...i.armas.filter(k => k !== 'punos')].filter(k => ARMAS[k]).map(k => ({ id: k, nombre: ARMAS[k].nombre, blanca: !!ARMAS[k].blanca, enMano: jug.armaId === k, balas: jug.cargas[k] || 0, silenciador: i.silenciador && !ARMAS[k].blanca, bloqueada: jug.desarmado && !ARMAS[k].blanca }));
+    return { dinero: jug.dinero, vida: jug.vida, chaleco: jug.chaleco, carnet: textoCarnet(jug), reserva: jug.reserva, armas, objetos, tareas,
+      materiales: Object.fromEntries(Object.entries(i.materiales || {}).filter(([, n]) => n > 0).map(([m, n]) => [MATERIALES[m] || m, n])), recetas: Object.keys(RECETAS).map(id => ({ id, ...RECETAS[id], tienes: tieneReceta(i, id), falta: faltaReceta(i, id) })) };
+  }
+  const inventario = () => pintaInventario($('inventario'), datosInventario(), (tipo, id) => {
+    if (tipo === 'arma') { jug.equipa(id); sonido.pon('recarga'); }
+    if (tipo === 'fabricar') { const r = fabricar(jug.inv, id); ley.di(r.msg); if (r.ok) sonido.pon('compra'); }
+    inventario();
+  });
+  const menuPausa = () => { inventario(); menu.pinta('Pausa · Inventario', [['Seguir jugando', () => juega()], [`Personaje: ${yo.nombre}`, cambiaPersonaje, 'Se pierde lo no guardado. Pulsa otra vez'], ['Ver mi carnet', async () => { $('portada').hidden = true; await ui.carnet(jug.puntos, null, fotoCarnet); $('portada').hidden = false; }], ['Salir al menú', () => location.reload(), 'Se pierde la misión en curso. Pulsa otra vez']]); };
   // El punto de control guarda también dónde estabas
   Object.defineProperty(mis, 'control', { get() { return this._c; }, set(v) { this._c = v; if (v && jug.x < 1000) Object.assign(control, { x: jug.x, z: jug.z }); this.foto = { marcas: { ...partida.marcas }, confianza: partida.confianza, dinero: jug.dinero, n: partida.decisiones.length }; } });
   const ejecuta = async (motivo, jefe = 'Salvatierra') => { await cine.pon('ejecucion', { jefe }); await conPantalla(ui.fin(motivo, partida.decisiones)); ley.limpia(control); };
@@ -187,7 +222,7 @@ async function arranca() {
   for (const c of coches) { c.y = ciudad.suelo(c.x, c.z); c.pinta(.016); }
   const ajusta = () => { ren.setSize(innerWidth, innerHeight, false); cam3.aspect = innerWidth / innerHeight; cam3.updateProjectionMatrix(); }; addEventListener('resize', ajusta); ajusta();
 
-  const juega = () => { sonido.arranca(); pausa = false; en.activa = true; $('portada').hidden = true; $('hud').hidden = false; try { lienzo.requestPointerLock()?.catch?.(() => { }); } catch { } };
+  const juega = () => { $('inventario').hidden = true; sonido.arranca(); pausa = false; en.activa = true; $('portada').hidden = true; $('hud').hidden = false; try { lienzo.requestPointerLock()?.catch?.(() => { }); } catch { } };
   const para = () => { pausa = true; en.activa = false; en.suelta(); $('portada').hidden = false; menuPausa(); };
   let empezada = false; lienzo.onclick = () => { if (!pausa && document.pointerLockElement !== lienzo) try { lienzo.requestPointerLock()?.catch?.(() => { }); } catch { } };
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== lienzo && !pausa && !pantalla) para(); });
@@ -226,7 +261,7 @@ async function arranca() {
     c.getContext('2d').drawImage(lienzo, (W - ancho) / 2, (H - alto) / 2, ancho, alto, 0, 0, c.width, c.height); fotoCarnet = c.toDataURL('image/jpeg', .85);
     escena.background = antes.fondo; escena.fog = antes.niebla; Object.assign(cam3, { far: antes.far, fov: antes.fov }); cam3.updateProjectionMatrix();
   } catch (e) { console.warn('Sin foto de carnet:', e); }
-  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, robo, carcel, libres, correLibre, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
+  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, robo, carcel, libres, correLibre, yo, personajes, desbloquea, datosInventario, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
   alCambiar(); menuInicio(); addEventListener('storage', () => { if (!empezada) menuInicio(); });
   ren.setAnimationLoop(t => { const dt = Math.min(.05, (t - ultimo) / 1000 || .016); if (ultimo) fps += (1000 / (t - ultimo) - fps) * .05; ultimo = t; if (!pausa) avanza(dt); suena(dt); ren.render(escena, cam3); });
 }

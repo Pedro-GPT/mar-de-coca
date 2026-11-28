@@ -17,6 +17,15 @@ export class Menu {
     const b = hace('button', 'sec', 'Opciones'); b.onclick = () => this.opciones(true); m.append(b);
   }
 }
+// Elegir personaje. lista: [{id, nombre, descripcion, bloqueado, como}]. Devuelve el id elegido (o null)
+export function eligePersonaje(lista, actual) {
+  const p = $('pantalla'); p.hidden = false; document.exitPointerLock?.();
+  return new Promise(r => {
+    p.replaceChildren(hace('h2', '', 'Elige personaje')); const t = hace('section', 'tienda');
+    for (const a of lista) { const f = hace('article'), x = hace('span'); x.append(hace('b', '', a.nombre + (a.especial ? ' ★' : '')), hace('i', '', a.bloqueado ? '🔒 ' + a.como : a.descripcion || '')); const b = hace('button', '', a.id === actual ? '✓ Elegido' : a.bloqueado ? 'Bloqueado' : 'Elegir'); b.disabled = a.bloqueado || a.id === actual; b.onclick = () => { p.hidden = true; r(a.id); }; f.append(x, b); t.append(f); }
+    const s = hace('button', '', 'Volver'); s.onclick = () => { p.hidden = true; r(null); }; const d = hace('div'); d.append(s); p.append(t, hace('p', 'bolsa', 'Al cambiar de personaje el juego se recarga (la partida guardada se mantiene).'), d);
+  });
+}
 // Pantalla de tienda. lista(): artículos de ahora; compra(id): devuelve {ok, msg}
 export function pantallaTienda(titulo, dinero, lista, compra) {
   const p = $('pantalla'); p.hidden = false; document.exitPointerLock?.();

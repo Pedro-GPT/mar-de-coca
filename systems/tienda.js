@@ -10,6 +10,11 @@ export const ARMAS = {
   subfusil: { nombre: 'Subfusil', cap: 30, dano: 21, cabeza: 45, cad: .085, retro: .5, disp: .012, auto: true, precio: 1500, texto: 'Automático; menos preciso' },
   escopeta: { nombre: 'Escopeta', cap: 6, dano: 15, cabeza: 26, cad: .85, retro: 3, disp: .055, perdigones: 8, precio: 2200, negro: true, texto: 'Ocho perdigones; demoledora de cerca' },
   fusil: { nombre: 'Fusil de asalto', cap: 30, dano: 32, cabeza: 80, cad: .11, retro: .9, disp: .007, auto: true, precio: 3800, negro: true, texto: 'Automático y preciso' },
+  // Armas blancas: clic izquierdo para golpear (alcance en m). Las fabricadas no se venden
+  punos: { nombre: 'Puños', blanca: true, cap: 0, dano: 10, cabeza: 10, cad: .55, alcance: 1.4, precio: 0, fabricada: true },
+  navaja: { nombre: 'Navaja', blanca: true, cap: 0, dano: 30, cabeza: 30, cad: .6, alcance: 1.45, precio: 150, negro: true, texto: 'Arma blanca · Q para cambiar a armas blancas' },
+  pincho: { nombre: 'Pincho', blanca: true, cap: 0, dano: 36, cabeza: 36, cad: .7, alcance: 1.5, precio: 0, fabricada: true },
+  porra: { nombre: 'Porra', blanca: true, cap: 0, dano: 26, cabeza: 26, cad: .8, alcance: 1.8, precio: 0, fabricada: true },
   rifle: { nombre: 'Rifle de precisión', cap: 5, dano: 110, cabeza: 300, cad: 1.3, retro: 4, disp: 0, zoom: 18, precio: 5200, negro: true, texto: 'Mira telescópica; un disparo basta' },
 };
 export const PAQUETES = { lote: 10, precio: 350, max: 40 }; // mercancía para vender en la calle
@@ -29,7 +34,7 @@ export const TIENDAS = { armas: 'Armería', coches: 'Concesionario', ropa: 'Ropa
 export function catalogo(tipo, j, historial = {}) {
   const l = [], pon = (id, nombre, texto, precio, accion = 'comprar') => l.push({ id, nombre, texto, precio, accion, puede: accion === 'usar' || (accion === 'comprar' && j.dinero >= precio) });
   if (tipo === 'armas' || tipo === 'negro') {
-    for (const k in ARMAS) { const a = ARMAS[k]; if (!a.negro !== (tipo === 'armas')) continue; const mia = j.inv.armas.includes(k); pon(k, a.nombre, `${a.texto || 'La de siempre'} · cargador de ${a.cap}`, mia ? 0 : a.precio, !mia ? 'comprar' : j.armaId === k ? 'puesto' : 'usar'); }
+    for (const k in ARMAS) { const a = ARMAS[k]; if (a.fabricada || !a.negro !== (tipo === 'armas')) continue; const mia = j.inv.armas.includes(k); pon(k, a.nombre, a.blanca ? a.texto : `${a.texto || 'La de siempre'} · cargador de ${a.cap}`, mia ? 0 : a.precio, !mia ? 'comprar' : j.armaId === k ? 'puesto' : 'usar'); }
     pon('balas', 'Munición (+24)', `Llevas ${j.reserva} de reserva`, 40);
     if (tipo === 'negro') { const b = j.inv.botin || []; l.push({ id: 'botin', nombre: 'Vender lo robado', texto: b.length ? b.map(o => o.nombre.replace(/^(el|la) /, '')).join(', ') : 'No llevas nada robado', precio: valorBotin(b), accion: 'vender', puede: b.length > 0 });
       const n = j.inv.paquetes || 0; pon('paquetes', `Mercancía (${PAQUETES.lote} paquetes)`, n ? `Llevas ${n}. Véndelos a la gente por la calle` : 'Para vender a la gente por la calle', PAQUETES.precio, n + PAQUETES.lote > PAQUETES.max ? 'puesto' : 'comprar'); return l; }

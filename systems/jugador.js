@@ -7,7 +7,7 @@ import { ARMAS } from './tienda.js';
 const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export class Jugador {
   constructor(escena, ciudad, per, coches) {
-    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0, botin: [] }; this.cigarro = 0; this.puntos = 12; // puntos del carnet (systems/carnet.js)
+    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0, botin: [], materiales: {}, herramientas: [] }; this.cigarro = 0; this.puntos = 12; // puntos del carnet (systems/carnet.js)
     Object.assign(this, { escena, ciudad, coches, esq: per.esq, anim: per.anim, x: -80, z: 108, y: .15, th: Math.PI, vel: 0, modo: 'pie', agachado: false, rendido: false, vida: 100, balas: 12, reserva: 60, coche: null, espera: 0, dinero: 250, ropa: 0, tinte: per.tinte, tDisparo: 99, mundo: null, ritmo: 1, aviso: '' });
     escena.add(this.esq.raiz); this.g = this.esq.raiz; this.nombres = Object.keys(CATALOGO);
     // Pistola sujeta a la mano derecha: en reposo (T) el cañón sigue los dedos y el pulgar queda arriba
@@ -21,6 +21,8 @@ export class Jugador {
   set balas(n) { this.cargas[this.armaId] = Math.min(n, this.esp.cap); }
   equipa(id) { if (!ARMAS[id]) return; this.arma.visible = false; this.armaId = id; this.arma = this.modelos[id] ||= creaArma(this.esq, id); if (['recargar', 'apuntar', 'disparar'].includes(this.anim.torso)) this.anim.ponTorso(null); }
   sinBalas() { this.cargas = {}; this.reserva = 0; }
+  // Q: pasa a la siguiente arma blanca que tengas (los puños siempre)
+  siguienteBlanca() { const l = ['punos', ...Object.keys(ARMAS).filter(k => ARMAS[k].blanca && k !== 'punos' && this.inv.armas.includes(k))], i = l.indexOf(this.armaId); this.equipa(l[(i + 1) % l.length]); this.mundo?.di?.('En la mano: ' + this.esp.nombre); }
   paso(dt, en, cam) {
     this.aviso = ''; this.tDisparo += dt; this.tHerido = Math.max(0, (this.tHerido || 0) - dt); this.espera = Math.max(0, this.espera - dt); this.luz.intensity *= Math.exp(-dt * 35); this.mirando = false;
     if (this.visor != null) this._visor(dt, en);
@@ -31,7 +33,7 @@ export class Jugador {
     this.g.visible = this.modo !== 'oculto';
     this.anim.estado.cab = this.mirando ? -cam.pitch * 57.3 : 0;
     this.anim.paso(dt, this.ritmo);
-    this.arma.visible = !!this.anim.torso && !['impacto', 'encender', 'calada'].includes(this.anim.torso) || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
+    this.arma.visible = this.esp.blanca ? this.armaId !== 'punos' && this.modo === 'pie' : !!this.anim.torso && !['impacto', 'encender', 'calada'].includes(this.anim.torso) || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
     if (this.modo !== 'coche' || this.visor != null) { this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(0, this.th, 0); }
     else { const c = this.coche, p = c.punto(.38, -.25); this.g.position.set(p.x, c.y, p.z); this.g.rotation.set(0, c.th, 0); }
     this._fuma(dt, en);
@@ -73,7 +75,7 @@ export class Jugador {
     if (en.pulsada('Space')) { this.rendido = !this.rendido; this.agachado = false; }
     if (en.pulsada('KeyC') && !this.rendido) this.agachado = !this.agachado;
     const a = this.anim, ad = en.eje('KeyW', 'KeyS'), la = en.eje('KeyA', 'KeyD'), hay = (ad || la) && !this.rendido;
-    const apunta = en.apunta && !this.rendido && !this.desarmado; this.mirando = apunta; // desarmado: en la cárcel
+    const apunta = en.apunta && !this.rendido && !this.desarmado && !this.esp.blanca; this.mirando = apunta; // desarmado: en la cárcel (solo armas blancas)
     const corre = hay && en.tiene('ShiftLeft') && !apunta; if (corre) this.agachado = false;
     const meta = !hay ? 0 : this.agachado ? 1.3 : corre ? 5.2 : apunta ? 1.5 : 1.9;
     this.vel += (meta - this.vel) * (1 - Math.exp(-dt * 9)); if (this.vel < .03) this.vel = 0;
@@ -88,9 +90,14 @@ export class Jugador {
     else if (this.vel > .25) { a.pon(this.agachado ? 'andar_agachado' : 'andar'); this.ritmo = atras * this.vel / (this.agachado ? 1.1 : 1.65); }
     else a.pon(this.agachado ? 'agacharse' : 'quieto', .28);
     // Arma
-    for (const [k, id] of Object.keys(ARMAS).entries()) if (!this.desarmado && en.pulsada('Digit' + (k + 1)) && this.inv.armas.includes(id) && id !== this.armaId) this.equipa(id);
+    if (en.pulsada('KeyQ')) this.siguienteBlanca();
+    for (const [k, id] of Object.keys(ARMAS).filter(q => !ARMAS[q].blanca).entries()) if (!this.desarmado && en.pulsada('Digit' + (k + 1)) && this.inv.armas.includes(id) && id !== this.armaId) this.equipa(id);
     const recarga = a.torso === 'recargar' && !a.torsoTerminado;
     if (this.rendido) a.ponTorso(null);
+    else if (this.esp.blanca) { // cuerpo a cuerpo: clic izquierdo = golpe
+      if (en.dispara && !this.espera) { this.espera = this.esp.cad; a.ponTorso('golpe', .05, true); this.sonido?.pon('golpe'); this.mundo?.golpe?.(this, this.esp); }
+      else if (!['impacto', 'encender', 'calada', 'golpe'].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
+    }
     else if (recarga) { }
     else {
       if (a.torso === 'recargar') { const n = Math.max(0, Math.min(this.esp.cap - this.balas, this.reserva)); this.balas += n; this.reserva -= n; }

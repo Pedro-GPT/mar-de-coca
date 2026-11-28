@@ -16,7 +16,7 @@ const jug = () => ({ equipa(a) { this.armaId = a; }, vistete(r) { this.ropa = r;
 for (const mal of ['', '{', 'null', '[]', '{"v":99}', '7']) { const a = alm(); a.setItem(CLAVE, mal); assert.equal(carga(a, LIM), null, mal); }
 { const a = alm(); a.setItem(CLAVE, JSON.stringify({ v: 1, siguiente: 99, dinero: -5, armaId: 'bazuca', ropa: 50, decisiones: 3, inv: { armas: ['x'], coches: ['tanque'], ropas: 'no' } })); const g = carga(a, LIM); assert.equal(g.siguiente, 4); assert.equal(g.dinero, 0); assert.equal(g.armaId, 'pistola'); assert.equal(g.ropa, 0); assert.deepEqual(g.inv.armas, ['pistola']); assert.deepEqual(g.inv.coches, []); }
 assert.equal(guarda(null, new Partida(null), Object.assign(jug(), nueva())), false); assert.deepEqual(leeOpciones(null), OPCIONES);
-{ const a = alm(); guardaOpciones(a, { volumen: 500, musica: 0, sensibilidad: 'x', calidad: 'ultra' }); assert.deepEqual(leeOpciones(a), { volumen: 100, musica: 0, sensibilidad: 1, calidad: 'alta' }); }
+{ const a = alm(); guardaOpciones(a, { volumen: 500, musica: 0, sensibilidad: 'x', calidad: 'ultra' }); assert.deepEqual(leeOpciones(a), { volumen: 100, musica: 0, sensibilidad: 1, calidad: 'alta', personaje: null, desbloqueos: [] }); }
 // Tiendas: nada gratis, nada sin dinero, nada dos veces
 for (const t in TIENDAS) for (const { id } of catalogo(t, { ...nueva(), dinero: 1e5 }, { robo: 2 })) {
   const j = structuredClone({ ...nueva(), dinero: 0 }), a = catalogo(t, j, { robo: 2 }).find(q => q.id === id);

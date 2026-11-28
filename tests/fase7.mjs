@@ -9,9 +9,9 @@ import { guarda, carga, nueva, aplica } from '../systems/guardado.js';
 const rico = () => ({ ...structuredClone(nueva()), dinero: 1e5 });
 // Las armas del mercado negro no salen en la armería, y al revés
 const ids = (t) => catalogo(t, rico()).map(a => a.id);
-for (const k in ARMAS) { assert.equal(ids('negro').includes(k), !!ARMAS[k].negro, k); if (k !== 'pistola') assert.equal(ids('armas').includes(k), !ARMAS[k].negro, k); }
-assert(Object.keys(ARMAS).length <= 9, 'las teclas 1-9 llegan a todas las armas');
-for (const k in ARMAS) if (ARMAS[k].negro) assert(ARMAS[k].precio > ARMAS.subfusil.precio, 'el mercado negro es más caro');
+for (const k in ARMAS) { if (ARMAS[k].fabricada) { assert(!ids('negro').includes(k) && !ids('armas').includes(k), k + ' no se vende'); continue; } assert.equal(ids('negro').includes(k), !!ARMAS[k].negro, k); if (k !== 'pistola') assert.equal(ids('armas').includes(k), !ARMAS[k].negro, k); }
+assert(Object.keys(ARMAS).filter(k => !ARMAS[k].blanca).length <= 9, 'las teclas 1-9 llegan a todas las armas de fuego');
+for (const k in ARMAS) if (ARMAS[k].negro && !ARMAS[k].blanca) assert(ARMAS[k].precio > ARMAS.subfusil.precio, 'el mercado negro es más caro');
 // Mercancía y tabaco: se compran por lotes y tienen tope
 { const j = rico(); for (let i = 0; i < 10; i++) compra('negro', 'paquetes', j); assert.equal(j.inv.paquetes, PAQUETES.max); assert.equal(j.dinero, 1e5 - PAQUETES.precio * PAQUETES.max / PAQUETES.lote);
   for (let i = 0; i < 10; i++) compra('estanco', 'tabaco', j); assert.equal(j.inv.tabaco, TABACO.max); }

@@ -8,8 +8,13 @@ const RED = 'https://threejs.org/examples/models/gltf/';
 const existe = (u) => fetch(u, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
 const cargador = new GLTFLoader();
 async function glb(local, red) { for (const u of local) if (await existe('models/' + u)) return { ...await cargador.loadAsync('models/' + u), url: u }; return { ...await cargador.loadAsync(RED + red), url: RED + red }; }
-export async function cargaModelos() {
-  const [prota, civil, policia] = await Promise.all([glb(['protagonista.glb', 'provisional.glb'], 'Soldier.glb'), glb(['civil.glb'], 'readyplayer.me.glb'), glb(['policia.glb'], 'readyplayer.me.glb')]);
+// archivo: el del personaje elegido (models/… o una dirección http). Si falta, el de siempre
+async function protagonista(archivo) {
+  if (archivo?.startsWith('http')) try { return { ...await cargador.loadAsync(archivo), url: archivo }; } catch (e) { console.warn('No se pudo cargar', archivo, e); }
+  return glb([...(archivo && !archivo.startsWith('http') ? [archivo] : []), 'protagonista.glb', 'provisional.glb'], 'Soldier.glb');
+}
+export async function cargaModelos(archivo) {
+  const [prota, civil, policia] = await Promise.all([protagonista(archivo), glb(['civil.glb'], 'readyplayer.me.glb'), glb(['policia.glb'], 'readyplayer.me.glb')]);
   const extra = {}, indice = await fetch('animations/indice.json').then(r => r.json()).catch(() => ({}));
   for (const n in indice) try { const g = await cargador.loadAsync('animations/' + indice[n]); if (g.animations[0]) extra[n] = g.animations[0]; } catch (e) { console.warn('No se pudo cargar la animación', n, e); }
   return { prota, civil, policia, extra };

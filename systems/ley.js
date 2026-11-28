@@ -63,6 +63,14 @@ export class Ley {
     if (m) { const cae = m.herir(m.cabezazo ? this.jug.esp.cabeza : this.jug.esp.dano), pol = m.tipo === 'policia' || m.tipo === 'paisano'; if (cae) m.llama = 0; this.delito(pol ? (cae ? 'matarPolicia' : 'agredirPolicia') : cae ? 'matar' : 'herir', oye); return t; }
     if (!perdigon) this.delito('disparo', oye); return null;
   }
+  // Golpe cuerpo a cuerpo del jugador: al primero que tenga delante, a su alcance
+  golpe(j, A) {
+    const f = { x: Math.sin(j.th), z: Math.cos(j.th) }, blancos = [...this.personas, ...(this.objetivosGolpe?.() || [])].filter(p => p.viva && p.modo !== 'sigue' && p !== j);
+    let m = null, b = 1e9; for (const p of blancos) { const dx = p.x - j.x, dz = p.z - j.z, d = Math.hypot(dx, dz); if (d < A.alcance && (dx * f.x + dz * f.z) / (d || 1) > .45 && d < b) { b = d; m = p; } }
+    if (!m) return null; const cae = m.herir(A.dano); this.sonido?.pon('golpe', m); if (cae && m.preso) { m.estado = 'caida'; m.levanta = 0; }
+    if (j.x < 1000) { this.peatones.asusta(j.x, j.z, 18); const pol = m.tipo === 'policia' || m.tipo === 'paisano'; this.delito(pol ? (cae ? 'matarPolicia' : 'agredirPolicia') : cae ? 'matar' : 'herir', 18); }
+    this.alGolpear?.(m, cae); return m;
+  }
   roba(c) {
     if (c.policia && this.patrullas.includes(c)) { this.patrullas.splice(this.patrullas.indexOf(c), 1); this.delito('agredirPolicia', 40); }
     else if (c.trafico) { this.trafico.suelta(c); this._conductor(c); this.delito('robo'); }

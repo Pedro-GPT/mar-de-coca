@@ -44,6 +44,11 @@ export const CATALOGO = {
     [2.9, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], puno: 40 }], [3.4, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }]], t) },
   calada: { torso: 1, dur: 2.3, f: t => claves([[0, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }], [.6, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], puno: 40 }],
     [1.4, { ...F0, manoD: BOCA, codoD: [-.45, -1, .15], puno: 40, cabeza: [4, 0, 0] }], [2, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }], [2.3, { ...F0, manoD: SUJETA, codoD: [-.8, -.2, -.6], puno: 40 }]], t) },
+  // Pelea cuerpo a cuerpo (cárcel): guardia, golpe con la derecha y vuelta a la guardia
+  golpe: { torso: 1, dur: .45, f: t => claves([[0, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }],
+    [.14, { manoI: [.2, 1.3, .2], manoD: [-.04, 1.44, .66], codoI: [.6, -1, 0], codoD: [-.8, -.3, 0], puno: 90, torso: [8, 18, 0], cabeza: [0, -8, 0] }], [.45, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }]], t) },
+  // Excavar de rodillas, a manos o con la cuchara/pala
+  excavar: { f: t => ({ ...AGACHADO, torso: [42, 0, 0], cabeza: [-14, 0, 0], manoI: [.1, .42 + .12 * sin(t * 7), .52], manoD: [-.1, .42 + .12 * sin(t * 7 + PI), .52], codoI: [.5, 0, -1], codoD: [-.5, 0, -1], puno: 75 }) },
   rendirse: { f: t => ({ manoI: [.34, 1.78, .08], manoD: [-.34, 1.78, .08], codoI: [1, -.3, .1], codoD: [-1, -.3, .1], giroI: 60, giroD: -60, puno: 4, torso: [sin(t * 2), 0, 0], cabeza: [6, 0, 0] }) },
   esposado: { dur: 1.6, f: t => claves([[0, { ...EN_PIE, manoI: [.34, 1.78, .08], manoD: [-.34, 1.78, .08], codoI: [1, -.3, .1], codoD: [-1, -.3, .1], puno: 4 }], [.7, { ...EN_PIE, manoI: [.45, 1.15, -.1], manoD: [-.34, 1.7, .05], codoI: [1, 0, -.8], codoD: [-1, -.3, .1], puno: 15 }], [1.6, { ...EN_PIE, torso: [12, 0, 0], cabeza: [20, 0, 0], ...ATRAS }]], t) },
   sentado_coche: { f: t => ({ ...SENTADO, ...ATRAS, torso: [4, 0, sin(t * 1.3) * 2], cabeza: [14, sin(t * .4) * 22, 0] }) },
