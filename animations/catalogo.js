@@ -51,6 +51,14 @@ export const CATALOGO = {
   // Pelea cuerpo a cuerpo (cárcel): guardia, golpe con la derecha y vuelta a la guardia
   golpe: { torso: 1, dur: .45, f: t => claves([[0, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }],
     [.14, { manoI: [.2, 1.3, .2], manoD: [-.04, 1.44, .66], codoI: [.6, -1, 0], codoD: [-.8, -.3, 0], puno: 90, torso: [8, 18, 0], cabeza: [0, -8, 0] }], [.45, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 90, torso: [4, 0, 0], cabeza: [0, 0, 0] }]], t) },
+  // Tajo con pincho o navaja: el brazo sale recto hacia delante, con la punta por delante
+  tajo: { torso: 1, dur: .42, f: t => claves([[0, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.3, .22], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 95, torso: [4, -6, 0], cabeza: [0, 0, 0] }],
+    [.12, { manoI: [.2, 1.28, .18], manoD: [-.03, 1.3, .74], codoI: [.6, -1, 0], codoD: [-.4, -.2, 0], puno: 95, torso: [12, 24, 0], cabeza: [0, -10, 0] }], [.42, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.3, .22], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 95, torso: [4, -6, 0], cabeza: [0, 0, 0] }]], t) },
+  // Porrazo: levanta el brazo por encima de la cabeza y lo baja de golpe
+  porrazo: { torso: 1, dur: .7, f: t => claves([[0, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 95, torso: [4, 0, 0], cabeza: [0, 0, 0] }],
+    [.24, { manoI: [.2, 1.3, .22], manoD: [-.16, 1.95, -.06], codoI: [.6, -1, 0], codoD: [-.7, .5, -.3], puno: 95, torso: [-8, 10, 0], cabeza: [-6, 0, 0] }],
+    [.36, { manoI: [.2, 1.25, .18], manoD: [-.08, 1.05, .6], codoI: [.6, -1, 0], codoD: [-.6, -.4, .3], puno: 95, torso: [20, 12, 0], cabeza: [6, 0, 0] }],
+    [.7, { manoI: [.17, 1.36, .26], manoD: [-.17, 1.32, .24], codoI: [.6, -1, 0], codoD: [-.6, -1, 0], puno: 95, torso: [4, 0, 0], cabeza: [0, 0, 0] }]], t) },
   // Guardia (botón derecho con un arma blanca): puños o arma a la altura de la cara
   guardia: { torso: 1, f: t => ({ manoI: [.13, 1.5, .3], manoD: [-.15, 1.46, .26], codoI: [.5, -1, .1], codoD: [-.5, -1, .1], puno: 95, torso: [6 + sin(t * 3), 0, 0], cabeza: [4, 0, 0] }) },
   // Acciones de misión (el personaje se coloca y las hace: no se puede mover hasta acabar)

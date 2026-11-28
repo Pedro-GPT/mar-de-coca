@@ -12,9 +12,9 @@ export const ARMAS = {
   fusil: { nombre: 'Fusil de asalto', cap: 30, dano: 32, cabeza: 80, cad: .11, retro: .9, disp: .007, auto: true, precio: 3800, negro: true, texto: 'Automático y preciso' },
   // Armas blancas: clic izquierdo para golpear (alcance en m). Las fabricadas no se venden
   punos: { nombre: 'Puños', blanca: true, cap: 0, dano: 10, cabeza: 10, cad: .55, alcance: 1.4, precio: 0, fabricada: true },
-  navaja: { nombre: 'Navaja', blanca: true, cap: 0, dano: 30, cabeza: 30, cad: .6, alcance: 1.45, precio: 150, negro: true, texto: 'Arma blanca · Q para cambiar a armas blancas' },
-  pincho: { nombre: 'Pincho', blanca: true, cap: 0, dano: 36, cabeza: 36, cad: .7, alcance: 1.5, precio: 0, fabricada: true },
-  porra: { nombre: 'Porra', blanca: true, cap: 0, dano: 26, cabeza: 26, cad: .8, alcance: 1.8, precio: 0, fabricada: true },
+  navaja: { nombre: 'Navaja', blanca: true, cap: 0, dano: 30, cabeza: 30, cad: .6, alcance: 1.45, sangra: [20, 55], precio: 150, negro: true, texto: 'Arma blanca · Q para cambiar a armas blancas' },
+  pincho: { nombre: 'Pincho', blanca: true, cap: 0, dano: 36, cabeza: 36, cad: .7, alcance: 1.5, sangra: [45, 100], precio: 0, fabricada: true },
+  porra: { nombre: 'Porra', blanca: true, cap: 0, dano: 55, cabeza: 55, cad: 1, alcance: 1.8, precio: 0, fabricada: true },
   rifle: { nombre: 'Rifle de precisión', cap: 5, dano: 110, cabeza: 300, cad: 1.3, retro: 4, disp: 0, zoom: 18, precio: 5200, negro: true, texto: 'Mira telescópica; un disparo basta' },
 };
 export const PAQUETES = { lote: 10, precio: 350, max: 40 }; // mercancía para vender en la calle

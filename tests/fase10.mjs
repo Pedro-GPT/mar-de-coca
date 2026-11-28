@@ -18,7 +18,7 @@ const lee = (f) => JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url
 { let oye = 0, libre = 0; for (let t = 0; t < TUNEL.guardia.periodo; t += .1) teOye(t) ? oye++ : libre++; assert(oye > 0 && libre > oye * 3, 'hay huecos para cavar sin que te oigan'); for (let t = 0; t < 60; t += .1) if (teOye(t)) assert(seAcerca(t), 'antes de oírte, se le oye acercarse'); }
 assert.equal(guardiaEn(TUNEL.guardia.cruce + 1), null);
 assert.equal(herramienta({ materiales: {} }), null); assert.equal(herramienta({ materiales: { cuchara: 1 } }), 'cuchara'); assert.equal(herramienta({ materiales: { cuchara: 1 }, herramientas: ['pala'] }), 'pala');
-assert.equal(finalTunel({ h_juntos: true }), 'juntos'); assert.equal(finalTunel({}), 'solo'); for (const k of ['juntos', 'solo', 'camion', 'condena', 'traslado']) assert(FINALES[k]);
+assert.equal(finalTunel({ h_juntos: true }), 'juntos'); assert.equal(finalTunel({}), 'solo'); for (const k of ['juntos', 'solo', 'camion', 'condena', 'traslado', 'motin', 'alcaide']) assert(FINALES[k]);
 // ---- Fabricar ----
 { const inv = { materiales: {}, armas: ['punos'], herramientas: [] }; assert(!fabricar(inv, 'pincho').ok); recoge(inv, 'cuchara'); recoge(inv, 'cinta'); assert.deepEqual(falta(inv, 'pincho'), []); assert(fabricar(inv, 'pincho').ok); assert(inv.armas.includes('pincho')); assert.equal(inv.materiales.cuchara, 0); assert(!fabricar(inv, 'pincho').ok, 'no se fabrica dos veces');
   recoge(inv, 'sabana'); assert(falta(inv, 'cuerda').length); recoge(inv, 'sabana'); assert(fabricar(inv, 'cuerda').ok); assert(inv.herramientas.includes('cuerda')); }
@@ -45,12 +45,12 @@ for (const id of caps) {
   const m = lee(`missions/historia/${id}.json`); valida(m); assert(m.historia && m.carcel, id);
   const al = new Set([m.inicio]), cola = [m.inicio]; while (cola.length) for (const s of salidas(m.pasos[cola.pop()])) if (!al.has(s)) { al.add(s); cola.push(s); } for (const k in m.pasos) assert(al.has(k), `${id}: paso suelto ${k}`);
   for (const n of Object.values(m.pasos)) { assert(!['dialogo', 'escena'].includes(n.tipo), `${id}: en la cárcel, charla en vez de diálogo`); if (n.punto) assert(n.punto[0] > 2000, `${id}: punto fuera de la cárcel`); for (const r of n.rivales || []) assert(r[0] > 2000); }
-  let n = 0; for (const ini of [{}, { h_flaco_amigo: true }, { h_norte: true }, { h_hermandad: true }, { h_solo: true }, { h_camion: true }, { h_respeto: true }]) for (const mk of await ramas(m, ini)) { n++; for (const k in mk) vistas[k] = true; }
+  let n = 0; for (const ini of [{}, { h_flaco_amigo: true }, { h_norte: true }, { h_hermandad: true }, { h_solo: true }, { h_camion: true }, { h_respeto: true }, { h_luchador: true }, { h_caza_norte: true }]) for (const mk of await ramas(m, ini)) { n++; for (const k in mk) vistas[k] = true; }
   console.log(`${id} «${m.titulo}» · ${n} ramas`);
 }
-for (const k of ['h_norte', 'h_hermandad', 'h_solo', 'h_flaco_amigo', 'h_juntos', 'h_tunel_flaco', 'h_confisca', 'h_camion', 'h_fuga_camion', 'h_chivato']) assert(vistas[k], 'decisión inalcanzable: ' + k);
+for (const k of ['h_norte', 'h_hermandad', 'h_solo', 'h_flaco_amigo', 'h_juntos', 'h_tunel_flaco', 'h_confisca', 'h_camion', 'h_fuga_camion', 'h_chivato', 'h_luchador', 'h_caza_norte', 'h_caza_hermandad', 'h_fuga_motin', 'h_reduccion', 'h_campeon_sale']) assert(vistas[k], 'decisión inalcanzable: ' + k);
 // ---- Todas las decisiones pasan de verdad: suceso a cámara lenta o acción en el mundo, con actores que existen ----
-{ const TIPOS = ['hablar', 'mano', 'espalda', 'disparoTecho', 'matar', 'reducir', 'alarma', 'irA', 'huir', 'rendirse', 'empujar', 'dejarIr', 'frenar', 'acelerar'], FIJOS = /^(rehen\d|comp\d|flaco|cuervo|moncho|toro|salvatierra)$/;
+{ const TIPOS = ['hablar', 'mano', 'espalda', 'disparoTecho', 'matar', 'reducir', 'alarma', 'irA', 'huir', 'rendirse', 'empujar', 'dejarIr', 'frenar', 'acelerar'], FIJOS = /^(rehen\d|comp\d|flaco|cuervo|moncho|toro|salvatierra|alcaide|martillo|bestia|ogro)$/;
   let n = 0; for (const d of ['missions', 'missions/secundarias', 'missions/carcel', 'missions/historia']) for (const f of fs.readdirSync(new URL('../' + d, import.meta.url)).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
     const m = lee(`${d}/${f}`), propios = new Set(Object.values(m.pasos).flatMap(q => [...(q.actores || []).map(a => Array.isArray(a) ? a[0] : a.nombre)]));
     for (const [id, q] of Object.entries(m.pasos)) if (q.tipo === 'decision') { n++; assert(q.durante || q.opciones.some(o => o.accion), `${m.id}.${id}: decisión sin suceso ni acción`);

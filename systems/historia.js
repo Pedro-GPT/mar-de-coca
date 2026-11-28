@@ -10,7 +10,13 @@ export const DIAS = 10; // si llegas al final del día 10 sin fugarte, cumples l
 // Túnel: % por segundo excavando según lo que uses; el guardia pasa por el pasillo cada "periodo" s
 export const TUNEL = { ritmo: { cuchara: 1.1, pala: 2.4 }, guardia: { periodo: 32, cruce: 12, oye: 9, pasos: 20 }, pillado: 25, maxPillado: 3, flaco: 30 };
 // Capítulos de la historia: día → fase → misión (missions/historia/<id>.json)
-export const CAPITULOS = { 1: { patio: 'h1_llegada' }, 2: { patio: 'h2_deuda' }, 3: { tarde: 'h3_armas' }, 4: { patio: 'h4_registro' }, 5: { noche: 'h5_plan' }, 6: { patio: 'h6_camion' } };
+export const CAPITULOS = {
+  1: { patio: 'h1_llegada' }, 2: { patio: 'h2_deuda' }, 3: { tarde: 'h3_armas', noche: 'h3_alcaide' }, 4: { patio: 'h4_registro' }, 5: { noche: 'h5_plan' },
+  6: { patio: 'h6_camion', tarde: 'h6_caza' }, 7: { noche: 'h7_bestia' }, 8: { patio: 'h8_motin' }, 9: { noche: 'h9_ogro' },
+};
+// El ring del Alcaide (en el patio) y sus luchadores: vida y fuerza (multiplica el daño de sus golpes)
+export const RING = [X + 2, 19];
+export const LUCHADORES = { martillo: { nombre: 'El Martillo', vida: 150, fuerza: 1.25 }, bestia: { nombre: 'La Bestia', vida: 190, fuerza: 1.45 }, ogro: { nombre: 'El Ogro', vida: 240, fuerza: 1.65 } };
 // Sitios (coordenadas de la cárcel, x ya sumada)
 export const SITIO = {
   celda: [X - 3, -19], cama: [X - 4.6, -21.8], hoyo: [X - 1.2, -23], puerta: [X - 3, -15.2],
@@ -24,6 +30,8 @@ export const FINALES = {
   camion: 'Saliste escondido entre sábanas sucias en el camión de la lavandería. La banda cobrará el favor algún día.',
   condena: 'Cumpliste la condena. Al salir, la ciudad seguía allí, esperándote.',
   traslado: 'Te pillaron excavando demasiadas veces. Te trasladaron a una prisión de máxima seguridad.',
+  motin: 'En pleno motín, mientras las bandas se mataban en el patio, saliste por el portón que nadie vigilaba.',
+  alcaide: 'El Alcaide cumplió su palabra: saliste por la puerta de atrás. Ahora peleas para él en sótanos de toda la costa.',
 };
 export function nuevoEstado() { return { dia: 1, fase: 0, t: 0, tunel: 0, pillado: 0, banda: null, final: null, hechos: {} }; }
 export const fase = (e) => FASES[e.fase];

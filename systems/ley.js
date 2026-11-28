@@ -64,13 +64,15 @@ export class Ley {
     if (!perdigon) this.delito('disparo', oye); return null;
   }
   // Golpe cuerpo a cuerpo del jugador: al primero que tenga delante, a su alcance
+  // Personas de pie con las que choca el jugador a pie
+  cuerpos() { return [...this.personas, ...(this.objetivosGolpe?.() || [])].filter(p => p.viva && p.modo !== 'sigue' && p !== this.jug && !p.enCoche); }
   golpe(j, A) {
     const f = { x: Math.sin(j.th), z: Math.cos(j.th) }, blancos = [...this.personas, ...(this.objetivosGolpe?.() || [])].filter(p => p.viva && p.modo !== 'sigue' && p !== j);
     let m = null, b = 1e9; for (const p of blancos) { const dx = p.x - j.x, dz = p.z - j.z, d = Math.hypot(dx, dz); if (d < A.alcance && (dx * f.x + dz * f.z) / (d || 1) > .45 && d < b) { b = d; m = p; } }
     if (!m) return null;
     // Los presos que pelean se cubren: si ya estaban en guardia o reaccionan a tiempo, paran casi todo (los puños) o la mitad (un arma)
     const cubre = m.preso && m.hostil && (m.enGuardia || (Math.random() < .35 && (m.guarda = .8 + Math.random() * .5, m.enGuardia = true)));
-    let cae; if (cubre) { m.vida -= A.dano * (j.armaId === 'punos' ? .15 : .5); cae = m.vida <= 0 && m.herir(1); this.sonido?.pon('paso_suave', m); } else cae = m.herir(A.dano); if (!cubre) this.sonido?.pon('golpe', m); if (cae && m.preso) { m.estado = 'caida'; m.levanta = 0; }
+    let cae; if (cubre) { m.vida -= A.dano * (j.armaId === 'punos' ? .15 : .5); cae = m.vida <= 0 && m.herir(1); this.sonido?.pon('paso_suave', m); } else cae = m.herir(A.dano); if (!cubre && A.sangra && m.preso) { const [a, b] = A.sangra; m.sangra = 7; m.sangre = a + Math.random() * (b - a); if (cae) m.muerto = m.vida < -10; } /* el tajo sangra: puede matar */ if (!cubre) this.sonido?.pon('golpe', m); if (cae && m.preso) { m.estado = 'caida'; m.levanta = 0; }
     if (j.x < 1000) { this.peatones.asusta(j.x, j.z, 18); const pol = m.tipo === 'policia' || m.tipo === 'paisano'; this.delito(pol ? (cae ? 'matarPolicia' : 'agredirPolicia') : cae ? 'matar' : 'herir', 18); }
     this.alGolpear?.(m, cae); return m;
   }

@@ -9,18 +9,24 @@ import { CATALOGO } from '../animations/catalogo.js';
 export const ROPA = [{}, { outfit_top: '#7a3030', outfit_bottom: '#404048', vanguard: '#8a5048' }, { outfit_top: '#35507a', outfit_bottom: '#8a7a60', vanguard: '#55709a' }, { outfit_top: '#3c5a3c', outfit_bottom: '#303030', vanguard: '#587050' }, { outfit_top: '#3a3d42', outfit_bottom: '#26282c', vanguard: '#4a4d54' }, { outfit_top: '#b89a6a', outfit_bottom: '#6a5a44', vanguard: '#b09870' }];
 const TOPS = ['#ffffff', '#b05a48', '#5878a0', '#d0b060', '#607850', '#8a5a80', '#404448', '#c8c0b0'], BOT = ['#ffffff', '#404858', '#8a7860', '#303030'];
 const e = (l, k) => l[k % l.length];
+// Pañuelo en la cabeza (bandas de la cárcel): un aro de tela pegado al hueso de la cabeza
+export function ponPanuelo(p, color) {
+  const h = p.esq.huesos[p.esq.idx.Head], es = 1 / h.getWorldScale(new THREE.Vector3()).x, m = new THREE.Mesh(new THREE.TorusGeometry(.105, .022, 6, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: .9 }));
+  const inv = h.getWorldQuaternion(new THREE.Quaternion()).invert(); m.quaternion.copy(inv); m.position.set(0, .1, .01).applyQuaternion(inv).multiplyScalar(es); m.scale.setScalar(es); h.add(m); return m;
+}
 export class Persona {
   constructor(escena, mod, tipo, k) {
     const opc = tipo === 'policia' ? { tintes: mod.policia.url.startsWith('http') ? { outfit_top: '#1e2b4c', outfit_bottom: '#1a2133', footwear: '#151515', hair: e(['#ffffff', '#4a3a30', '#151515'], k) } : {}, alto: 1.76 + (k % 4) * .03 } : { tintes: { outfit_top: e(TOPS, k), outfit_bottom: e(BOT, k * 3 + 1), wolf3d_hair: e(['#ffffff', '#4a3a30', '#151515'], k) }, alto: 1.68 + (k * 37 % 16) / 100 };
-    const p = creaPersona(tipo === 'policia' ? mod.policia : mod.civil, opc);
+    // 'fuerte': presos musculados (el cuerpo del protagonista, con su camiseta y pantalón de preso; más grandes y algo más morenos)
+    const p = tipo === 'fuerte' ? creaPersona(mod.prota, { alto: 1.84 + (k % 3) * .05, tintes: { '': ['#ffffff', '#e6d6c8', '#d2bca8'][k % 3] } }) : creaPersona(tipo === 'policia' ? mod.policia : mod.civil, opc);
     Object.assign(this, { tipo, esq: p.esq, anim: p.anim, g: p.esq.raiz, tinte: p.tinte, x: 0, y: .15, z: 0, th: 0, vel: 0, activa: false, estado: 'ruta', vida: 100, sospecha: 0, t: 0, k, desvio: 0, quieta: 0, cad: 0, ritmo: 1 });
     // Si hay models/policia.glb se usa tal cual; si no, uniforme sobre el cuerpo provisional
-    const m = tipo === 'policia' ? mod.policia : mod.civil; if (m.url.startsWith('http')) arreglaCuerpo(p.esq, k, tipo === 'policia');
+    const m = tipo === 'policia' ? mod.policia : mod.civil; if (m.url.startsWith('http') && tipo !== 'fuerte') arreglaCuerpo(p.esq, k, tipo === 'policia');
     if (tipo === 'policia' && mod.policia.url.startsWith('http')) ponUniforme(p.esq, k);
     if (tipo !== 'civil') { this.arma = creaArma(p.esq); this.arma.visible = false; }
     this.g.visible = false; escena.add(this.g);
   }
-  pon(x, z, estado = 'ruta') { Object.assign(this, { x, z, y: .15, activa: true, estado, vida: this.especial ? 160 : 100, sospecha: 0, t: 0, vel: 0, levanta: 0, cubre: null, agachada: false, apunta: false, llama: 0, tratado: false, trato: 0, desvio: 0, quieta: 0 }); this.g.visible = true; this.anim.ponTorso(null); this.anim.pon('quieto', .01); }
+  pon(x, z, estado = 'ruta') { Object.assign(this, { x, z, y: .15, activa: true, estado, vida: this.especial ? 160 : 100, sospecha: 0, t: 0, vel: 0, levanta: 0, muerto: false, sangra: 0, cubre: null, agachada: false, apunta: false, llama: 0, tratado: false, trato: 0, desvio: 0, quieta: 0 }); this.g.visible = true; this.anim.ponTorso(null); this.anim.pon('quieto', .01); }
   quita() { this.activa = false; this.g.visible = false; }
   get viva() { return this.activa && this.estado !== 'caida'; }
   // Avanza hacia (tx,tz). Si se atasca contra un muro, rodea unos instantes

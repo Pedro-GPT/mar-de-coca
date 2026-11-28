@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CATALOGO } from '../animations/catalogo.js';
 import { creaArma } from './arma.js';
+const ATAQUE = { navaja: 'tajo', pincho: 'tajo', porra: 'porrazo' }, ATAQUES = ['golpe', 'tajo', 'porrazo'];
 import { ROPA } from './gente.js';
 import { ARMAS } from './tienda.js';
 const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -37,9 +38,16 @@ export class Jugador {
     if (this.modo !== 'coche' || this.visor != null) { this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(0, this.th, 0); }
     else { const c = this.coche, p = c.punto(.38, -.25); this.g.position.set(p.x, c.y, p.z); this.g.rotation.set(0, c.th, 0); }
     this._fuma(dt, en);
-    // Armas blancas: siempre hacia arriba (y un poco hacia delante), esté como esté la mano
+    // Armas blancas: el mango dentro del puño (justo delante de la muñeca). En reposo o en guardia, hacia arriba;
+    // al atacar siguen al antebrazo: el pincho apunta adelante en el tajo y la porra baja con el brazo
     const d = this.esp.blanca && this.arma.visible && this.arma.children[0];
-    if (d) { this.g.updateMatrixWorld(true); const q = this.arma.getWorldQuaternion(new THREE.Quaternion()).invert(), w = new THREE.Vector3(Math.sin(this.th) * .45, 1, Math.cos(this.th) * .45).normalize().applyQuaternion(q); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), w); }
+    if (d) {
+      this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), mano = pos(E.idx.RMano), ante = mano.clone().sub(pos(E.idx.RAnte)).normalize();
+      const ataca = ATAQUES.includes(this.anim.torso) && !this.anim.torsoTerminado, arriba = new THREE.Vector3(Math.sin(this.th) * .45, 1, Math.cos(this.th) * .45).normalize();
+      const w = ataca ? ante.clone().lerp(arriba, this.armaId === 'porra' ? .35 : .1).normalize() : arriba;
+      d.position.copy(this.arma.worldToLocal(mano.clone().addScaledVector(ante, .07)));
+      d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), w.applyQuaternion(this.arma.getWorldQuaternion(new THREE.Quaternion()).invert()));
+    }
   }
   // ---- Tabaco: T enciende un cigarrillo (dura unos 40 s) o lo tira. Solo se ve: no cambia nada del juego ----
   _fuma(dt, en) {
@@ -102,10 +110,11 @@ export class Jugador {
     const recarga = a.torso === 'recargar' && !a.torsoTerminado;
     if (this.rendido) a.ponTorso(null);
     else if (this.esp.blanca) { // cuerpo a cuerpo: clic izquierdo = golpe
-      if (en.dispara && !this.espera) { this.espera = this.esp.cad; a.ponTorso('golpe', .05, true); this.sonido?.pon('golpe'); this.mundo?.golpe?.(this, this.esp); }
-      else if (a.torso === 'golpe' && !a.torsoTerminado) { }
+      if (en.dispara && !this.espera) { const an = ATAQUE[this.armaId] || 'golpe'; this.espera = this.esp.cad; a.ponTorso(an, .05, true); this.tGolpe = an === 'porrazo' ? .32 : an === 'tajo' ? .1 : .01; }
+      else if (ATAQUES.includes(a.torso) && !a.torsoTerminado) { }
       else if (guardia) a.ponTorso('guardia', .12);
-      else if (!['impacto', 'encender', 'calada', 'golpe'].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
+      else if (!['impacto', 'encender', 'calada', ...ATAQUES].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
+      if (this.tGolpe > 0 && (this.tGolpe -= dt) <= 0) { this.sonido?.pon('golpe'); this.mundo?.golpe?.(this, this.esp); } /* el golpe llega cuando el brazo baja */
     }
     else if (recarga) { }
     else {
@@ -125,6 +134,11 @@ export class Jugador {
   _choca() {
     const r = .34; this.ciudad.col.resolver(this, r);
     for (const c of this.coches) for (const k of c.circulos()) { const dx = this.x - k.x, dz = this.z - k.z, d = Math.hypot(dx, dz) || .01; if (d < 1.28) { this.x = k.x + dx / d * 1.28; this.z = k.z + dz / d * 1.28; } }
+    // Las personas no se atraviesan: chocas con ellas. En la cárcel, a un preso de mal humor (o al que empujas mucho) le sienta mal
+    for (const p of this.mundo?.cuerpos?.() || []) { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz) || .01, toca = d < .66;
+      if (toca) { this.x = p.x + dx / d * .66; this.z = p.z + dz / d * .66; }
+      if (toca && !p._toca && p.preso && !p.hostil && !p.guardia && !p.esFlaco && p.modo !== 'publico') { p.roces = (p.roces || 0) + 1; if ((p.malHumor ??= Math.random() < .3) || p.roces >= 3) { this.mundo.alGolpear?.(p, false); this.mundo.di?.('«¿Qué empujas?» Se ha cabreado contigo.'); } }
+      p._toca = toca; }
     this.ciudad.col.resolver(this, r);
     const l = this.ciudad.limites; if (this.x < 1000) { this.x = Math.max(l.x0, Math.min(l.x1, this.x)); this.z = Math.max(l.z0, Math.min(l.z1, this.z)); }
     this.y += (this.ciudad.suelo(this.x, this.z) - this.y) * .25;
@@ -147,7 +161,7 @@ export class Jugador {
   }
   // Golpe o bala: lo usarán la policía y las misiones
   // tipo 'golpe': puñetazo o arma blanca; con la guardia de puños se para casi todo
-  herir(n, tipo) { if (tipo === 'golpe' && this.bloqueando && this.modo === 'pie') { this.vida = Math.max(1, this.vida - n * .15); this.sonido?.pon('paso_suave'); return; }
+  herir(n, tipo) { if (tipo === 'golpe' && this.bloqueando && this.modo === 'pie') { this.sonido?.pon('paso_suave'); return; } /* con la guardia de puños no entra nada */
     if (this.chaleco > 0) { const q = Math.min(this.chaleco, n * .6); this.chaleco -= q; n -= q; } this.tHerido = .5; this.vida = Math.max(0, this.vida - n); if (!this.vida && (this.modo === 'pie' || this.modo === 'coche') && this.modo !== 'herido') { if (this.coche) { const p = this.coche.punto(1.6, -.1); this.coche.vx = this.coche.vz = 0; this.coche.ocupado = false; this.coche = null; this.x = p.x; this.z = p.z; } this.modo = 'herido'; this.anim.ponTorso(null); this.anim.pon('caer_herido'); } else if (this.modo === 'pie') this.anim.ponTorso('impacto', .06, true); }
   oculta(sitio) { this.modo = 'oculto'; this.sitio = sitio; this.volver = { x: this.x, z: this.z }; this.x = sitio.x; this.z = sitio.z; this.vel = 0; this.agachado = false; this.anim.ponTorso(null); this.anim.pon('agacharse'); }
   _oculto(dt, en) { this.aviso = 'Escondido · E: salir'; if (en.pulsada('KeyE')) { this.modo = 'pie'; this.x = this.volver.x; this.z = this.volver.z; } }

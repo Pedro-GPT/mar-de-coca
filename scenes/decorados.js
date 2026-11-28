@@ -80,6 +80,10 @@ export function creaDecorados(escena, col) {
       for (const s of [-1, 1]) { let x0 = .55; for (const k of discos) { const [r, e, c] = DISCO[k], d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, e, 28).rotateZ(Math.PI / 2), mat({ color: c, roughness: .6 })); d.position.x = s * (x0 + e / 2); d.castShadow = true; b.add(d); x0 += e + .004; } const tope = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .03, 12).rotateZ(Math.PI / 2), barMat); tope.position.x = s * (x0 + .015); b.add(tope); }
       return b;
     };
+    { const [rx, rz] = [2, 19], lado = 6.4, lona = mat({ color: 0x5a4a3a, roughness: 1 }), cuerda = mat({ color: 0xb01e1e });
+      caja(g, lona, rx, 0, rz, lado, .02, lado).receiveShadow = true;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) caja(g, M.acero, rx + sx * lado / 2, 0, rz + sz * lado / 2, .12, 1.3, .12);
+      for (const y of [.45, .8, 1.15]) for (const s of [-1, 1]) { caja(g, cuerda, rx, y, rz + s * lado / 2, lado, .03, .03).castShadow = false; caja(g, cuerda, rx + s * lado / 2, y, rz, .03, .03, lado).castShadow = false; } }
     D.prision.barras = [barra(-6, 10.2, ['g', 'm']), barra(-3, 12, ['g', 'g', 'm', 'p']), barra(-9.5, 12.5, ['m', 'p'])];
     caja(g, M.cuero, -9, 0, 9, .5, .45, 1.3); caja(g, M.acero, -9, .45, 8.5, .5, .05, .3); // banco de pesas
     for (const [x, z] of [[8, -6], [-12, -4], [10, 16]]) { caja(g, M.madera, x, 0, z, 3, .45, .6); col.caja(X + x, z, 3, .6, .45); } // bancos del patio
