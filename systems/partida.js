@@ -23,7 +23,7 @@ export class Decision {
   _fin(o, porTiempo) { this.hecha = o; this.alElegir(o, porTiempo); }
 }
 // ---- Condena ----
-export const PENAS = { sospechoso: [0, 'Desobediencia'], armaVista: [4, 'Exhibición de arma'], venta: [18, 'Venta ilegal'], robo: [8, 'Robo de vehículo'], disparo: [6, 'Disparos en la vía pública'], herir: [24, 'Lesiones graves'], atropello: [18, 'Atropello'], choquePolicia: [10, 'Embestir a un coche patrulla'], agredirPolicia: [30, 'Agresión a un agente'], matar: [150, 'Homicidio'], matarPolicia: [216, 'Homicidio de un agente'] };
+export const PENAS = { sospechoso: [0, 'Desobediencia'], armaVista: [4, 'Exhibición de arma'], venta: [18, 'Venta ilegal'], sinCarnet: [3, 'Conducir sin carnet'], robo: [8, 'Robo de vehículo'], disparo: [6, 'Disparos en la vía pública'], herir: [24, 'Lesiones graves'], atropello: [18, 'Atropello'], choquePolicia: [10, 'Embestir a un coche patrulla'], agredirPolicia: [30, 'Agresión a un agente'], matar: [150, 'Homicidio'], matarPolicia: [216, 'Homicidio de un agente'] };
 // historial: {delito: veces}. Devuelve meses, desglose, y coste y resultado del abogado
 export function condena(historial) {
   const lista = Object.entries(historial).filter(([k]) => PENAS[k]).map(([k, n]) => ({ nombre: PENAS[k][1], n, meses: Math.round(PENAS[k][0] * (1 + (n - 1) * .5)) }));

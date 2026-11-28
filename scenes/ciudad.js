@@ -117,7 +117,7 @@ export function creaCiudad(escena) {
   // Tiendas: los roperos y cinco locales (el mercado negro se esconde tras una chatarrería del polígono) (systems/ley.js y main.js las usan)
   const tiendas = roperos.map(r => ({ ...r, tipo: 'ropa', nombre: 'Ropa', color: 0x6fd0e8 }));
   for (const [tipo, nombre, x, z, fondo, letra, color, cartel] of [['armas', 'Armería', -80, 32, '#3a2a22', '#e8c98a', 0xe0704a], ['abogado', 'Abogado', 80, 32, '#22303a', '#e6e2d6', 0xb58cff], ['coches', 'Concesionario', 0, 192, '#6b1f1a', '#f5eee0', 0x8fdc7a],
-    ['negro', 'Mercado negro', 160, -48, '#2b2b2b', '#c9c2b2', 0xd8304a, 'CHATARRERÍA'], ['estanco', 'Estanco', -160, 32, '#7a1d1d', '#f2e6c8', 0xf2f2f2, 'ESTANCO']]) {
+    ['negro', 'Mercado negro', 160, -48, '#2b2b2b', '#c9c2b2', 0xd8304a, 'CHATARRERÍA'], ['estanco', 'Estanco', -160, 32, '#7a1d1d', '#f2e6c8', 0xf2f2f2, 'ESTANCO'], ['autoescuela', 'Autoescuela', 80, -48, '#1d4f7a', '#f5f0e0', 0xffd23f]]) {
     const w = tipo === 'coches' ? 12 : 7; caja(MAT.piedra, x, .15, z - 1.2, w, 4, 3); col.caja(x, z - 1.2, w, 3, 4); caja(MAT.oscuro, x, .15, z + .31, 1.6, 2.4, .06); if (tipo === 'coches') for (const q of [-3.6, 3.6]) caja(MAT.oscuro, x + q, .5, z + .31, 3.6, 2.1, .06);
     const r = new THREE.Mesh(new THREE.PlaneGeometry(w - .8, .95), rotulo(cartel || nombre.toUpperCase(), fondo, letra, tipo === 'coches' ? 640 : 512)); r.position.set(x, 3.45, z + .33); escena.add(r); tiendas.push({ x, z: z + 1.6, tipo, nombre, color });
   }

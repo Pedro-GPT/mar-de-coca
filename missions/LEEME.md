@@ -1,5 +1,6 @@
 # Misiones
-`indice.json` lista las misiones en orden. Para añadir una: crea `m6.json` y apúntala (antes de la última, que termina la partida).
+`indice.json` lista las misiones en orden. Para añadir una: crea `m11.json` y apúntala antes de `m10.json`, que es la última y la única con `finales`.
+La campaña tiene 10 misiones; de la 4 a la 10 cada una dura más que la anterior (`tests/fase5.mjs` lo estima en minutos y lo comprueba).
 Cada misión es un grafo: `inicio` y `pasos`. Todo paso lleva `tipo` y, salvo `fin`/`final`, `sig`. Opcional en cualquiera: `efectos` {confianza, dinero, calor, marca} y `control: true` (punto de control).
 
 | tipo | campos |

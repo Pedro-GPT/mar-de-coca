@@ -1,6 +1,6 @@
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#111;color:#f3ede0;font:15px/1.4 system-ui,sans-serif}
 #lienzo{position:fixed;inset:0;width:100%;height:100%}#hud>*{position:fixed;text-shadow:0 1px 3px #000;pointer-events:none}
-#estado{top:20px;right:24px;text-align:right;font-size:20px;font-weight:700}#estrellas{letter-spacing:3px;color:#fff5}#estrellas b{color:#ffcf4d}#dinero{color:#a8d99a}#municion{font-size:15px}
+#estado{top:20px;right:24px;text-align:right;font-size:20px;font-weight:700}#estrellas{letter-spacing:3px;color:#fff5}#estrellas b{color:#ffcf4d}#dinero{color:#a8d99a}#municion{font-size:15px}#carnet{font-size:13px;font-weight:400}
 #zona{left:24px;bottom:250px;font-weight:600}#abajo{left:24px;bottom:24px;width:200px}#mapa{width:200px;height:200px;border-radius:8px;background:#26302f;display:block}
 #vida{height:8px;margin-top:6px;background:#0008;border-radius:4px;overflow:hidden}#vida i{display:block;height:100%;width:100%;background:#78b86b}
 #objetivo{top:20px;left:24px;max-width:340px}#mira{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;display:none}

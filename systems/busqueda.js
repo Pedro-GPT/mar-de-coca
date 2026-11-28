@@ -1,6 +1,6 @@
 // Nivel de búsqueda (0-5). Sin Three.js.
 export const UMBRAL = [0, 1, 25, 60, 110, 180];
-export const DELITOS = { armaVista: 10, robo: 14, disparo: 14, herir: 28, matar: 50, agredirPolicia: 40, matarPolicia: 70, atropello: 28, choquePolicia: 12, venta: 14, sospechoso: 8 };
+export const DELITOS = { armaVista: 10, robo: 14, disparo: 14, herir: 28, matar: 50, agredirPolicia: 40, matarPolicia: 70, atropello: 28, choquePolicia: 12, venta: 14, sospechoso: 8, sinCarnet: 10 };
 export class Busqueda {
   constructor() { this.calor = 0; this.tSin = 0; this.visto = false; this.desc = { ropa: 0, coche: null }; this.ultima = null; this.historial = {}; }
   get estrellas() { let n = 0; for (let i = 1; i <= 5; i++) if (this.calor >= UMBRAL[i]) n = i; return n; }

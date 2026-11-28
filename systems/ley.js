@@ -1,4 +1,5 @@
 // La ley: quién te ve, cuánto sospecha, y qué manda la policía en cada nivel de búsqueda
+import { accidente, retirado } from './carnet.js';
 import * as THREE from 'three';
 import { Busqueda } from './busqueda.js';
 import { ve, ritmoSospecha } from './percepcion.js';
@@ -70,6 +71,11 @@ export class Ley {
   }
   _conductor(c) { const p = this.peatones.l.find(q => !q.activa) || this.peatones.l.reduce((a, q) => dist(q, this.jug) > dist(a, this.jug) ? q : a); const s = c.punto(1.7, .2); p.manz = { x: 0, z: 0 }; this.peatones._ruta(p); p.ie = 0; p.sg = 1; p.v = 1.5; p.pon(s.x, s.z, 'huye'); p.de = { x: c.x, z: c.z }; }
 
+  // Accidente al volante: quita puntos del carnet
+  accidente(tipo) {
+    const j = this.jug, n = accidente(j, tipo, this.t); if (!n) return;
+    this.di(retirado(j) ? `Accidente: −${n} puntos. Te han retirado el carnet: si la policía te ve conducir, te parará.` : `Accidente: −${n} punto${n > 1 ? 's' : ''} del carnet. Te quedan ${j.puntos}.`);
+  }
   // ---- Interacciones del jugador a pie (contenedor, ropa). Devuelve true si se ha usado E ----
   interaccion(j, en) {
     for (const s of this.ciudad.escondites) if (dist(s, j) < 1.9) { j.aviso = 'E: esconderse en el contenedor'; if (en.pulsada('KeyE')) { if (this.visto > .2) this.di('Te han visto esconderte.'); j.oculta(s); j.vistoAlEntrar = this.visto > .2; return true; } return true; }
@@ -83,7 +89,7 @@ export class Ley {
   // ---- Percepción: lo sospechoso que resultas ----
   llamativo() {
     const j = this.jug, s = this.b.estrellas; let v = 0;
-    if (j.mirando || j.tDisparo < 4) v = 2; if (j.modo === 'pie' && j.agachado) v = Math.max(v, .12); if (j.vendiendo) v = Math.max(v, .8);
+    if (j.mirando || j.tDisparo < 4) v = 2; if (j.modo === 'pie' && j.agachado) v = Math.max(v, .12); if (j.vendiendo) v = Math.max(v, .8); if (j.modo === 'coche' && retirado(j)) v = Math.max(v, .5); // sin carnet: te paran si te ven conducir
     if (s) v = Math.max(v, this.b.disfrazado(j.ropa, j.coche) ? .16 : 3);
     return v;
   }
@@ -93,7 +99,7 @@ export class Ley {
     p.ve = d; const l = this.llamativo();
     if (d != null && l) p.sospecha = Math.min(1, p.sospecha + ritmoSospecha(l, d, alcance) * dt); else p.sospecha = Math.max(0, p.sospecha - .22 * dt);
     if (d != null && p.sospecha >= 1) {
-      if (!this.b.estrellas) { this.b.delito(j.mirando || j.tDisparo < 4 ? 'armaVista' : j.vendiendo ? 'venta' : 'sospechoso', j); this.di('Radio: individuo sospechoso, voy a identificarle.'); }
+      if (!this.b.estrellas) { this.b.delito(j.mirando || j.tDisparo < 4 ? 'armaVista' : j.vendiendo ? 'venta' : j.modo === 'coche' && retirado(j) ? 'sinCarnet' : 'sospechoso', j); this.di('Radio: individuo sospechoso, voy a identificarle.'); }
       this.visto = .8;
     }
   }
@@ -180,7 +186,7 @@ export class Ley {
       const e = vm ? pilota(c, t, vm, dt) : { gas: c.v > 1 ? -1 : 0, dir: 0, mano: true }, ant = c.tocado; c.tocado = null; { const x = c.x - j.x, z = c.z - j.z, l = Math.hypot(x, z) || 1, yo = j.coche ? (j.coche.vx * x + j.coche.vz * z) / l : 0, el = -(c.vx * x + c.vz * z) / l; this.embiste = yo > el ? yo : 0; }
       const k = Math.max(1, Math.ceil(dt / .0084)); let g = 0; for (let i = 0; i < k; i++) g = Math.max(g, c.paso(dt / k, e, this.ciudad, this.coches));
       // Solo es delito si embistes tú: ibas hacia ellos más deprisa que ellos hacia ti
-      if (j.coche && c.tocado === j.coche && this.embiste > 6 && this.t - (c.tChoque || -9) > 3) { c.tChoque = this.t; this.delito('choquePolicia', 30); }
+      if (j.coche && c.tocado === j.coche && this.embiste > 6 && this.t - (c.tChoque || -9) > 3) { c.tChoque = this.t; this.delito('choquePolicia', 30); this.accidente('policia'); }
       // Con el objetivo parado y cerca, bajan los agentes
       const quieto = !j.coche || Math.abs(j.coche.v) < 3; c.bajan ??= 2;
       if (c.bajan && Math.abs(c.v) < 2 && od < 20 && (quieto || !veo)) { const l = c.bajan === 2 ? 1.5 : -1.5, p = c.punto(l, 0); if (this._sacaAgente(p.x, p.z, s === 5)) c.bajan--; else c.bajan = 0; }
@@ -214,7 +220,7 @@ export class Ley {
   }
   _atropellos() {
     const j = this.jug, c = j.coche; if (!c || j.modo !== 'coche' || Math.abs(c.v) < 4) return;
-    for (const p of this.personas) if (p.viva && !p.enCoche && Math.abs(p.x - c.x) < 4 && Math.abs(p.z - c.z) < 4 && c.circulos().some(k => dist(k, p) < 1.35)) { const v = Math.abs(c.v); const muere = p.herir(v < 8 ? 15 : 15 + (v - 8) * 7.2); this.sonido?.pon('golpe'); if (!muere) p.derriba(3 + v * .1); p.x += c.vx * .05; p.z += c.vz * .05; c.vx *= .9; c.vz *= .9; this.peatones.asusta(c.x, c.z, 30); this.delito(p.tipo === 'policia' || p.tipo === 'paisano' ? (muere ? 'matarPolicia' : 'choquePolicia') : 'atropello', 20); }
+    for (const p of this.personas) if (p.viva && !p.enCoche && Math.abs(p.x - c.x) < 4 && Math.abs(p.z - c.z) < 4 && c.circulos().some(k => dist(k, p) < 1.35)) { const v = Math.abs(c.v); const muere = p.herir(v < 8 ? 15 : 15 + (v - 8) * 7.2); this.sonido?.pon('golpe'); if (!muere) p.derriba(3 + v * .1); p.x += c.vx * .05; p.z += c.vz * .05; c.vx *= .9; c.vz *= .9; this.peatones.asusta(c.x, c.z, 30); const pol = p.tipo === 'policia' || p.tipo === 'paisano'; this.delito(pol ? (muere ? 'matarPolicia' : 'choquePolicia') : 'atropello', 20); this.accidente(pol ? 'policia' : 'atropello'); }
   }
   _arresto(dt) {
     const j = this.jug, s = this.b.estrellas; let cerca = false;

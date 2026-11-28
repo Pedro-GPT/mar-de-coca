@@ -20,6 +20,7 @@ import { Hud } from './ui/hud.js';
 import { Menu, pantallaTienda } from './ui/menu.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
 import { Calle } from './systems/calle.js';
+import { texto as textoCarnet } from './systems/carnet.js';
 import { atraco, dificultad, PUERTA_BANCO } from './systems/atraco.js';
 import { CALIDADES, leeOpciones, guardaOpciones, guarda, carga, borra, nueva, aplica } from './systems/guardado.js';
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search);
@@ -72,7 +73,7 @@ async function arranca() {
   async function entreMisiones(m) {
     mis.token++; const tk = mis.token, vivo = () => { if (tk !== mis.token) throw new Cancelada(); };
     await mm.esperar({ seg: 2 }); vivo(); await mm.llamada({ lineas: [['Salvatierra', partida.confianza < 25 ? 'Tenemos que hablar. Ya.' : partida.confianza >= 75 ? 'Amigo mío, pásate por la oficina.' : 'Tengo trabajo para ti. Ven al puerto.']] }); vivo();
-    if (partida.confianza < 25 && !partida.marcas.emboscada && m.id !== 'm5') { partida.marcas.emboscada = true; await mm.combate({ objetivo: 'Alguien te ha mandado un aviso: defiéndete', rivales: [[jug.x + 25, jug.z + 18], [jug.x - 25, jug.z + 20]], vida: 60, escapa: SEDE }); vivo(); }
+    if (partida.confianza < 25 && !partida.marcas.emboscada && !m.finales) { /* la última misión (la de los finales) no tiene emboscada previa */ partida.marcas.emboscada = true; await mm.combate({ objetivo: 'Alguien te ha mandado un aviso: defiéndete', rivales: [[jug.x + 25, jug.z + 18], [jug.x - 25, jug.z + 20]], vida: 60, escapa: SEDE }); vivo(); }
     await mm.interactuar({ objetivo: `Ve a ver a Salvatierra: «${m.titulo}»`, punto: SEDE, radio: 3, accion: 'entrar en la oficina' }); vivo();
   }
   async function campanaDesde(i, paso) {
@@ -167,7 +168,7 @@ async function arranca() {
     cam.paso(dt, { x: jug.x, y: jug.y, z: jug.z }, enCoche ? { alto: 1.5, dist: 6.2 + v * .04, lado: 0, fov: 62 + v * .35 } : jug.mirando ? { alto: jug.agachado ? 1.15 : 1.55, dist: jug.esp.zoom ? .9 : 1.6, lado: .58, fov: jug.esp.zoom || 48 } : { alto: jug.agachado ? 1.15 : 1.5, dist: jug.visor != null ? 3.6 : 2.9, lado: jug.visor != null ? 0 : .42, fov: 60 });
     luz.target.position.set(jug.x, 0, jug.z); luz.position.copy(luz.target.position).addScaledVector(sol, 160); cielo.position.copy(cam3.position);
     $('visor').hidden = jug.visor == null; if (jug.visor != null) $('visor').textContent = `← ${jug.nombres[jug.visor]} (${jug.visor + 1}/${jug.nombres.length}) →  ·  V: salir`;
-    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}` + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, confianza: partida.confianza, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
+    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}` + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, confianza: partida.confianza, carnet: textoCarnet(jug), puntos: jug.puntos, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
     en.finFotograma();
   }
   function avanza(dt) {

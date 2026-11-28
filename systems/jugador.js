@@ -7,7 +7,7 @@ import { ARMAS } from './tienda.js';
 const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export class Jugador {
   constructor(escena, ciudad, per, coches) {
-    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0 }; this.cigarro = 0;
+    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0 }; this.cigarro = 0; this.puntos = 12; // puntos del carnet (systems/carnet.js)
     Object.assign(this, { escena, ciudad, coches, esq: per.esq, anim: per.anim, x: -80, z: 108, y: .15, th: Math.PI, vel: 0, modo: 'pie', agachado: false, rendido: false, vida: 100, balas: 12, reserva: 60, coche: null, espera: 0, dinero: 250, ropa: 0, tinte: per.tinte, tDisparo: 99, mundo: null, ritmo: 1, aviso: '' });
     escena.add(this.esq.raiz); this.g = this.esq.raiz; this.nombres = Object.keys(CATALOGO);
     // Pistola sujeta a la mano derecha: en reposo (T) el cañón sigue los dedos y el pulgar queda arriba
@@ -154,6 +154,7 @@ export class Jugador {
     const c = this.coche, e = { gas: en.eje('KeyW', 'KeyS'), dir: en.eje('KeyA', 'KeyD'), mano: en.tiene('Space') };
     // pasos fijos para que no dependa de los fps
     let golpe = 0; const n = Math.max(1, Math.ceil(dt / .0084)); for (let i = 0; i < n; i++) golpe = Math.max(golpe, c.paso(dt / n, e, this.ciudad, this.coches));
+    if (golpe > 9) this.mundo?.accidente?.('choque');
     if (golpe > 5) { this.sonido?.pon(golpe > 9 ? 'choque' : 'golpe'); cam.sacudida = Math.min(.4, golpe * .02); if (golpe > 12) this.vida = Math.max(5, this.vida - golpe * .5); }
     this.x = c.x; this.z = c.z; this.y = c.y; this.th = c.th; this.anim.estado.dir = c.giro / .3;
     cam.sinRaton += dt; if (cam.sinRaton > 1.2 && Math.abs(c.v) > 3) cam.yaw += angDif(c.th + (c.v < 0 ? Math.PI : 0), cam.yaw) * (1 - Math.exp(-dt * 2.2));

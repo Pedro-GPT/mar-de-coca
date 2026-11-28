@@ -64,7 +64,8 @@ export class MundoMision {
     this.jug.vendiendo = false; if (cl) { cl.llama = 0; cl.modo = 'seVa'; } for (const p of this.banda) if (p.modo === 'seVa') { const q = p; setTimeout(() => q.modo === 'seVa' && q.quita(), 4000); } this._fin(); return r === 'si';
   }
   async combate(n) {
-    this._marca(n); this.rivales = n.rivales.map(([x, z]) => { const p = this._libre(); const q = { x, z }; this.ciudad.col.resolver(q, .4); p.pon(q.x, q.z, 'ataca'); p.modo = 'rival'; p.fase = null; p.agachada = false; p.tf = 0; p.tc = 0; p.cad = 1 + Math.random(); p.vida = (n.vida || 80) * 1.4; return p; });
+    this._marca(n); for (const p of this.rivales) if (!p.viva || p.modo === 'seVa') p.quita(); // los de la oleada anterior dejan sitio
+    this.rivales = n.rivales.map(([x, z]) => { const p = this._libre(); const q = { x, z }; this.ciudad.col.resolver(q, .4); p.pon(q.x, q.z, 'ataca'); p.modo = 'rival'; p.fase = null; p.agachada = false; p.tf = 0; p.tc = 0; p.cad = 1 + Math.random(); p.vida = (n.vida || 80) * 1.4; return p; });
     await this.hasta(() => { const v = this.rivales.filter(p => p.viva); this.objetivo = `${n.objetivo} (${this.rivales.length - v.length}/${this.rivales.length})`; if (v[0]) this.punto = [v[0].x, v[0].z]; return !v.length || (n.escapa && dist({ x: n.escapa[0], z: n.escapa[1] }, this.jug) < 8); }); for (const p of this.rivales) if (p.viva) p.modo = 'seVa'; this._fin();
   }
   // Entra en un interior (banco). Guarda dónde estaba

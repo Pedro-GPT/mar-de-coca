@@ -6,7 +6,7 @@
 | 2 | Imagen → GLB con textura y rig → `models/protagonista.glb`; ajuste de escala y sombras | Visor de animaciones (V) con el modelo definitivo |
 | 3 | Patrullas, conos de visión, ojo de sospecha, estrellas 0-5, helicóptero, control de carretera, esconderse/cambiar ropa o coche; tráfico y peatones | Simulación de detección en Node + partida |
 | 4 | Motor de decisiones (2-4 opciones, 10 s) y de escenas por datos: arresto, trayecto, cárcel, abatido, ejecución (sin gore), condena | Cada escena lanzable desde un menú de pruebas |
-| 5 | Misiones 1-5 en JSON, reputación, compañeros y finales | Cada rama recorrida con decisiones forzadas |
+| 5 | Misiones 1-10 en JSON (la 10 es la de los finales), reputación, compañeros y finales | Cada rama recorrida con decisiones forzadas |
 | 6 | Menú, opciones, guardado automático, tiendas/abogado, sonido, pulido | Partida completa; Chrome y Firefox |
 
 ## Límites (dichos por adelantado)
