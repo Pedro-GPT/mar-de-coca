@@ -48,7 +48,7 @@ export class Jugador {
     if (!this.cig) {
       const papel = new THREE.MeshStandardMaterial({ color: 0xefe9dc, roughness: .8 }), g = this.cig = new THREE.Group(); g.rotation.order = 'YXZ';
       const cil = (r, l, m, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 8).rotateX(Math.PI / 2), m); o.position.z = z; g.add(o); return o; };
-      cil(.0045, .055, papel, .045); cil(.0047, .022, new THREE.MeshStandardMaterial({ color: 0xc58a4a, roughness: .9 }), .007); this.brasa = cil(.0046, .006, new THREE.MeshBasicMaterial({ color: 0xff5a1a }), .074);
+      cil(.0048, .085, papel, .06); cil(.005, .026, new THREE.MeshStandardMaterial({ color: 0xc58a4a, roughness: .9 }), .009); this.brasa = cil(.0049, .007, new THREE.MeshBasicMaterial({ color: 0xff5a1a }), .105); // largo: que no desaparezca en la boca
       const lz = document.createElement('canvas'); lz.width = lz.height = 64; const x = lz.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
       const tex = new THREE.CanvasTexture(lz); this.humo = Array.from({ length: 28 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xd9d9d6, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.vida = 0; this.escena.add(s); return s; });
       this.llama = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.llama.scale.setScalar(.035); this.llama.visible = false; this.escena.add(this.llama);
@@ -61,7 +61,7 @@ export class Jugador {
       const b = pos(E.idx.Head), B = this.boca || { f: .155, y: .03 }; b.addScaledVector(f, B.f).y += B.y; // la boca, respecto al hueso de la cabeza
       // El cigarrillo va entre los dedos de la mano derecha (sigue la dirección antebrazo → mano); solo llega a la boca en las caladas
       const mano = pos(E.idx.RMano), dir = mano.clone().sub(pos(E.idx.RAnte)).normalize(); this.cig.position.copy(mano).addScaledVector(dir, .075); this.cig.lookAt(this.cig.position.clone().add(dir));
-      const punta = this.cig.position.clone().addScaledVector(dir, .077), A = this.anim, tt = A.tt, enciende = A.torso === 'encender' && !A.torsoTerminado, fuma = A.torso === 'calada' && !A.torsoTerminado;
+      const punta = this.cig.position.clone().addScaledVector(dir, .108), A = this.anim, tt = A.tt, enciende = A.torso === 'encender' && !A.torsoTerminado, fuma = A.torso === 'calada' && !A.torsoTerminado;
       this.llama.visible = enciende && tt > 1.6 && tt < 2.4; if (this.llama.visible) { this.llama.position.copy(pos(E.idx.LMano)).addScaledVector(f, .05).y += .05; this.llama.scale.setScalar(.03 + Math.random() * .012); }
       if (!enciende && !fuma && (this.tCalada -= dt) <= 0 && !this.mirando && !this.rendido && (this.modo === 'pie' || this.modo === 'coche') && (!A.torso || A.torsoTerminado)) { A.ponTorso('calada', .2, true); this.tCalada = 6 + Math.random() * 4; this.soplo = false; }
       this.brasa.material.color.setHex((fuma && tt > .7 && tt < 1.5) || (enciende && tt > 2 && tt < 2.6) ? 0xffb04a : 0xff4a12);
@@ -85,7 +85,9 @@ export class Jugador {
     this._choca(); 
     // Animación de base. Si se apunta andando hacia atrás, el paso va al revés
     const atras = apunta && Math.cos(angDif(this.rumbo ?? 0, this.th)) < -.3 ? -1 : 1;
-    if (this.rendido) a.pon('rendirse', .4);
+    const cava = this.cavando; this.cavando = false; // lo pone el modo historia mientras excavas
+    if (cava) a.pon('excavar', .2);
+    else if (this.rendido) a.pon('rendirse', .4);
     else if (this.vel > 3.2) { a.pon('correr'); this.ritmo = this.vel / 3.6; }
     else if (this.vel > .25) { a.pon(this.agachado ? 'andar_agachado' : 'andar'); this.ritmo = atras * this.vel / (this.agachado ? 1.1 : 1.65); }
     else a.pon(this.agachado ? 'agacharse' : 'quieto', .28);

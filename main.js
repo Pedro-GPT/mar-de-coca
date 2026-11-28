@@ -26,6 +26,8 @@ import { TITULAR } from './systems/carnet.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
 import { Calle } from './systems/calle.js';
 import { Robo } from './systems/roboCasa.js';
+import { HistoriaJuego } from './systems/historiaJuego.js';
+import { FINALES } from './systems/historia.js';
 import { CarcelJuego } from './systems/carcelJuego.js';
 import { valida } from './systems/misiones.js';
 import { texto as textoCarnet, pendientes, retira } from './systems/carnet.js';
@@ -43,7 +45,10 @@ async function arranca() {
   const sol = new THREE.Vector3().setFromSphericalCoords(1, (90 - 32) * Math.PI / 180, 2.3), cielo = new Sky(); cielo.scale.setScalar(2800);
   Object.assign(cielo.material.uniforms, {}); for (const [k, v] of [['turbidity', 3], ['rayleigh', 1.1], ['mieCoefficient', .004], ['mieDirectionalG', .8]]) cielo.material.uniforms[k].value = v; cielo.material.uniforms.sunPosition.value.copy(sol); 
   const pm = new THREE.PMREMGenerator(ren), esc2 = new THREE.Scene(); esc2.add(cielo); escena.environment = pm.fromScene(esc2, 0, .1, 4000).texture; escena.add(cielo);
-  const luz = new THREE.DirectionalLight(0xffe7c4, 3.4); luz.castShadow = true; luz.shadow.mapSize.set(2048, 2048); Object.assign(luz.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 320 }); luz.shadow.bias = -.0004; luz.shadow.normalBias = .04; escena.add(luz, luz.target, new THREE.HemisphereLight(0xdfe9f2, 0xb09a7c, .9));
+  const luz = new THREE.DirectionalLight(0xffe7c4, 3.4); luz.castShadow = true; luz.shadow.mapSize.set(2048, 2048); Object.assign(luz.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 320 }); luz.shadow.bias = -.0004; luz.shadow.normalBias = .04; const hemi = new THREE.HemisphereLight(0xdfe9f2, 0xb09a7c, .9); escena.add(luz, luz.target, hemi);
+  // Luz del día (0) a la noche (1): la usa el modo historia de Cala Negra
+  const noche = new THREE.Color(0x0a0f1c), niebla = new THREE.Color(0xc9cfcb);
+  const ambiente = (k) => { luz.intensity = 3.4 * (1 - k) + .35 * k; hemi.intensity = .9 * (1 - k) + .18 * k; cielo.visible = k < .6; escena.background = k >= .6 ? noche : null; escena.fog.color.copy(niebla).lerp(noche, k); ren.toneMappingExposure = .5 - .12 * k; };
 
   $('carga').textContent = 'Construyendo la ciudad…'; await new Promise(r => setTimeout(r, 30));
   const ciudad = creaCiudad(escena), coches = [];
@@ -103,19 +108,32 @@ async function arranca() {
   }
   // ---- Fuera de las misiones: vender por la calle y atracar el banco cuando quieras ----
   const calle = new Calle({ ley, peatones, sonido }), deAntes = ley.interaccion;
+  // Banco: entras como un cliente más. Si sacas la pistola dentro, empieza el atraco ahí mismo (sin cambiar de escena)
+  let enBanco = false;
   const banco = (j, en) => {
-    if (mis.activa || mm.int || j.modo !== 'pie' || Math.hypot(j.x - PUERTA_BANCO[0], j.z - PUERTA_BANCO[1]) > 2.6) return false;
-    if (ley.b.estrellas) { j.aviso = 'Con la policía detrás no puedes atracar el banco'; return true; }
-    const n = partida.atracos || 0; j.aviso = 'E: atracar el banco · ' + (n ? `${n + 1}.º atraco: más vigilancia` : 'el primero'); if (en.pulsada('KeyE')) atracoLibre(); return true;
+    if (mis.activa || j.modo !== 'pie') return false;
+    if (enBanco && mm.int === 'banco') { if (Math.hypot(j.x - 1820, j.z - 8) > 2.2) return false; j.aviso = 'E: salir del banco'; if (en.pulsada('KeyE')) { enBanco = false; mm.despeja(); } return true; }
+    if (mm.int || Math.hypot(j.x - PUERTA_BANCO[0], j.z - PUERTA_BANCO[1]) > 2.6) return false;
+    if (ley.b.estrellas) { j.aviso = 'Con la policía detrás no te dejan entrar'; return true; }
+    j.aviso = 'E: entrar en el Banco del Litoral'; if (en.pulsada('KeyE')) { enBanco = true; mis.corta(); mm.interior({ lugar: 'banco', entra: [0, 7], gente: [[-4, 1.5, 'quieto'], [4.2, 2.2, 'hablar'], [-5.4, -3.2, 'quieto']] }); ley.di('Estás dentro del banco. Si sacas la pistola, será un atraco.'); } return true;
   };
+  const vigilaBanco = () => { if (!enBanco || mis.activa || mm.int !== 'banco' || !(jug.mirando || jug.tDisparo < .3)) return; enBanco = false; for (const p of mm.gente || []) p.fija = 'rendirse'; sonido.pon('grito', jug); atracoLibre(true); };
   const robo = new Robo({ escena, D: cine.D, jug, ley, mm, sonido });
   const carcel = new CarcelJuego({ escena, mod, ciudad, jug, ley, mm, sonido }); carcel.soldado = !!yo.ropaPreso || per.url.startsWith('http'); mm.mundo.carcel = carcel;
+  // Cala Negra · modo historia: otro juego dentro del juego (partida aparte, clave mdc_carcel)
+  const CLAVE_HISTORIA = 'mdc_carcel', leeHistoria = () => { try { const g = JSON.parse(guardado?.getItem(CLAVE_HISTORIA) || 'null'); return g?.v === 1 && g.estado ? g : null; } catch { return null; } };
+  const historia = new HistoriaJuego({ escena, mod, ciudad, jug, ley, mm, sonido, D: cine.D, partida, ambiente,
+    guarda: (g) => { try { guardado?.setItem(CLAVE_HISTORIA, JSON.stringify(g)); } catch { } },
+    correMision: async (id) => { const m = valida(await fetch(`missions/historia/${id}.json`).then(r => r.json())); mis.corta(); for (const p of mm.banda) p.quita(); mm.rivales = []; mis.control = null; hud.cartel(m.titulo, 'Cala Negra', 5); try { await mis.corre(m); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del capítulo: ' + e.message); } return; } historia.postMision(); },
+    alFinal: async (clave) => { await conPantalla(ui.fin(FINALES[clave], partida.decisiones)); try { guardado?.removeItem(CLAVE_HISTORIA); } catch { } location.reload(); } });
+  historia.soldado = !!yo.ropaPreso || per.url.startsWith('http'); mm.historia = historia;
+  const empiezaHistoria = (g) => { prueba = true; juega(); empezada = true; mis.corta(); historia.empezar(g); };
   // Misiones secundarias (en la ciudad) y de la cárcel: opcionales, se empiezan en su círculo con E
   const cargaLista = async (d) => (await Promise.all((await (await fetch(d + 'indice.json')).json()).map(f => fetch(d + f).then(r => r.json())))).map(valida);
   const libres = [...await cargaLista('missions/secundarias/'), ...await cargaLista('missions/carcel/')];
   for (const m of libres) { m.aro = new THREE.Mesh(new THREE.TorusGeometry(1, .07, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: m.carcel ? 0xf4f4f4 : 0xffd23f })); m.aro.position.set(m.punto[0], .25, m.punto[1]); escena.add(m.aro); }
   const hecha = (m) => partida.secundarias[m.id] === 'limpio' && m.id !== 'c_tabaco'; // si sale mal se puede repetir; el tabaco, siempre
-  const disponible = (m) => !hecha(m) && (m.carcel ? carcel.activa : !carcel.activa);
+  const disponible = (m) => !hecha(m) && !historia.activa && (m.carcel ? carcel.activa : !carcel.activa);
   const misionLibre = (j, en) => {
     if (mis.activa || j.modo !== 'pie') return false; const m = libres.find(m => disponible(m) && Math.hypot(j.x - m.punto[0], j.z - m.punto[1]) < 2.2); if (!m) return false;
     if (ley.b.estrellas && !carcel.activa) { j.aviso = 'Con la policía detrás nadie quiere hablar contigo'; return true; }
@@ -128,11 +146,11 @@ async function arranca() {
     if (partida.marcas.fugado) { delete partida.marcas.fugado; carcel.salir('fuga'); return; }
     if (!carcel.activa) { autoguarda(); campanaDesde(partida.siguiente); }
   }
-  ley.interaccion = (j, en) => misionLibre(j, en) || robo.interaccion(j, en, !mis.activa) || calle.interaccion(j, en, !mis.activa) || banco(j, en) || deAntes(j, en);
-  async function atracoLibre() {
-    const n = partida.atracos || 0, d = dificultad(n); partida.atracos = n + 1; // cuenta al entrar: cada intento sube la dificultad
-    mis.corta(); mm.despeja(); mis.control = null; hud.cartel('Atraco al banco', n ? `${n + 1}.º · ${d.guardias} guardia${d.guardias > 1 ? 's' : ''}` : 'El primero', 4);
-    try { await mis.corre(atraco(n)); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del atraco: ' + e.message); } return; }
+  ley.interaccion = (j, en) => historia.interaccion(j, en) || misionLibre(j, en) || robo.interaccion(j, en, !mis.activa) || calle.interaccion(j, en, !mis.activa) || banco(j, en) || deAntes(j, en);
+  async function atracoLibre(dentro) {
+    const n = partida.atracos || 0, d = dificultad(n); partida.atracos = n + 1; // cuenta al empezar: cada intento sube la dificultad
+    mis.corta(); if (!dentro) mm.despeja(); mis.control = null; hud.cartel('¡Atraco!', (n ? `${n + 1}.º · ${d.guardias} guardia${d.guardias > 1 ? 's' : ''} · ` : '') + 've tú a la caja fuerte, al fondo', 5);
+    try { await mis.corre(atraco(n, dentro ? 'aviso' : 'dentro')); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del atraco: ' + e.message); } return; }
     hud.cartel('Atraco completado', `Botín: ${d.pago.toLocaleString('es-ES')} €`, 6); sonido.pon('logro'); autoguarda(); campanaDesde(partida.siguiente);
   }
   // ---- Accidentes: cuando estás libre (sin misión ni persecución) viene la policía, te lleva a comisaría y allí te quitan los puntos ----
@@ -177,20 +195,20 @@ async function arranca() {
   const menuInicio = () => {
     const g = carga(guardado, LIM), b = [];
     if (g) b.push([`Continuar · misión ${g.siguiente + 1}: ${lista[g.siguiente].titulo}`, () => empieza(g)]);
-    b.push(['Nueva partida', () => { borra(guardado); empieza(nueva()); }, g && '¿Borrar la guardada? Pulsa otra vez']); b.push([`Personaje: ${yo.nombre}`, cambiaPersonaje]); menu.pinta(`Juegas con ${yo.nombre}`, b);
+    b.push(['Nueva partida', () => { borra(guardado); empieza(nueva()); }, g && '¿Borrar la guardada? Pulsa otra vez']); const h = leeHistoria(); if (h) b.push([`Cala Negra · continuar (día ${h.estado.dia})`, () => empiezaHistoria(h)]); b.push(['Cala Negra · modo historia (nuevo)', () => { try { guardado?.removeItem(CLAVE_HISTORIA); } catch { } empiezaHistoria(null); }, h && '¿Empezar de cero Cala Negra? Pulsa otra vez']); b.push([`Personaje: ${yo.nombre}`, cambiaPersonaje]); menu.pinta(`Juegas con ${yo.nombre}`, b);
     if (g) desbloquea(g.siguiente);
   };
   // ---- Inventario (Esc) ----
   function datosInventario() {
-    const i = jug.inv, tareas = [], objetos = [];
+    const i = jug.inv, tareas = historia.activa ? historia.tareas() : [], objetos = [];
     if (carcel.activa) tareas.push({ titulo: 'Cala Negra', texto: `Te quedan ${carcel.condena.texto} de condena. Habla con los presos (círculos blancos)` });
-    if (partida.siguiente < lista.length) tareas.push({ titulo: `Misión ${partida.siguiente + 1}: ${lista[partida.siguiente].titulo}`, texto: mis.activa && !mis.activa.libre ? (mm.objetivo || 'En curso') : 'Ve a ver a Salvatierra a la oficina del puerto' });
+    if (!historia.activa && partida.siguiente < lista.length) tareas.push({ titulo: `Misión ${partida.siguiente + 1}: ${lista[partida.siguiente].titulo}`, texto: mis.activa && !mis.activa.libre ? (mm.objetivo || 'En curso') : 'Ve a ver a Salvatierra a la oficina del puerto' });
     for (const m of libres) if (disponible(m)) tareas.push({ titulo: (m.carcel ? 'Cárcel: ' : 'Secundaria: ') + m.titulo, texto: m.carcel ? 'Círculo blanco en el patio' : `${m.punto[0] > 1000 ? '' : ciudad.zonaDe(m.punto[0], m.punto[1])} · cuadrado amarillo en el mapa` });
     if (pendientes(jug)) tareas.push({ titulo: 'Comisaría', texto: `Te quitarán ${pendientes(jug)} puntos del carnet cuando venga la policía` });
     if (jug.puntos <= 0) tareas.push({ titulo: 'Carnet retirado', texto: 'Sácatelo otra vez en la autoescuela (círculo amarillo)' });
     if (i.botin?.length) tareas.push({ titulo: 'Botín sin vender', texto: `${i.botin.length} objetos (unos ${valorBotin(i.botin)} €): mercado negro, en el polígono` });
     if (i.paquetes) tareas.push({ titulo: 'Mercancía', texto: `${i.paquetes} paquetes: véndelos a la gente por la calle (mantén E)` });
-    tareas.push({ titulo: 'Banco del Litoral', texto: `${partida.atracos || 0} atracos hechos${partida.atracos ? ' · el próximo, con más vigilancia' : ''}` });
+    if (!historia.activa) tareas.push({ titulo: 'Banco del Litoral', texto: `${partida.atracos || 0} atracos hechos${partida.atracos ? ' · el próximo, con más vigilancia' : ''}` });
     if (i.tabaco) objetos.push({ nombre: `Tabaco ×${i.tabaco}`, texto: 'T: fumar' }); if (i.paquetes) objetos.push({ nombre: `Mercancía ×${i.paquetes}` }); if (i.botin?.length) objetos.push({ nombre: `Robado ×${i.botin.length}`, texto: i.botin.map(o => o.nombre).join(', ') });
     if (i.coches?.length) objetos.push({ nombre: 'Coches', texto: i.coches.map(c => COCHES[c].nombre).join(', ') }); if (i.abogado) objetos.push({ nombre: 'Abogado contratado' }); for (const h of i.herramientas || []) objetos.push({ nombre: RECETAS[h]?.nombre || h });
     const armas = ['punos', ...i.armas.filter(k => k !== 'punos')].filter(k => ARMAS[k]).map(k => ({ id: k, nombre: ARMAS[k].nombre, blanca: !!ARMAS[k].blanca, enMano: jug.armaId === k, balas: jug.cargas[k] || 0, silenciador: i.silenciador && !ARMAS[k].blanca, bloqueada: jug.desarmado && !ARMAS[k].blanca }));
@@ -231,7 +249,7 @@ async function arranca() {
 
   function simula(dt, lento) { if (lento) en.suelta();
     if (en.pulsada('KeyV')) jug.alternaVisor();
-    cam.raton(en.mx, en.my); calle.paso(dt); robo.paso(dt); vigilaAccidentes(dt); carcel.paso(dt, cam3.position, cuadro); if (carcel.activa && !mis.activa) mm.objetivo = `Cala Negra · te quedan ${carcel.condena.texto} de condena · círculos blancos: misiones`;
+    cam.raton(en.mx, en.my); calle.paso(dt); robo.paso(dt); vigilaAccidentes(dt); vigilaBanco(); historia.paso(dt, cam3.position, cuadro, !!mis.activa); carcel.paso(dt, cam3.position, cuadro); if (carcel.activa && !mis.activa) mm.objetivo = `Cala Negra · te quedan ${carcel.condena.texto} de condena · círculos blancos: misiones`;
     for (const m of libres) { const v = disponible(m) && !mis.activa; m.aro.visible = v; if (v) m.aro.rotation.y += dt; } jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
     if (!mm.int) { trafico.paso(dt, jug, ley.personas); peatones.paso(dt, jug, ley); } ley.paso(dt, cam); mm.paso(dt);
     for (const p of ley.personas) if (p.activa) p.dibuja(dt, ciudad, cam3.position, cuadro);
@@ -240,7 +258,7 @@ async function arranca() {
     cam.paso(dt, { x: jug.x, y: jug.y, z: jug.z }, enCoche ? { alto: 1.5, dist: 6.2 + v * .04, lado: 0, fov: 62 + v * .35 } : jug.mirando ? { alto: jug.agachado ? 1.15 : 1.55, dist: jug.esp.zoom ? .9 : 1.6, lado: .58, fov: jug.esp.zoom || 48 } : { alto: jug.agachado ? 1.15 : 1.5, dist: jug.visor != null ? 3.6 : 2.9, lado: jug.visor != null ? 0 : .42, fov: 60 });
     luz.target.position.set(jug.x, 0, jug.z); luz.position.copy(luz.target.position).addScaledVector(sol, 160); cielo.position.copy(cam3.position);
     $('visor').hidden = jug.visor == null; if (jug.visor != null) $('visor').textContent = `← ${jug.nombres[jug.visor]} (${jug.visor + 1}/${jug.nombres.length}) →  ·  V: salir`;
-    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}` + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : '') + (jug.inv.botin?.length ? ` · ${jug.inv.botin.length} robados` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, lugar: mm.int === 'casa' ? 'Casa ajena' : mm.int === 'prision' ? 'Cárcel de Cala Negra' : null, marcas: libres.filter(m => m.aro.visible).map(m => ({ x: m.punto[0], z: m.punto[1], color: m.carcel ? '#f4f4f4' : '#ffd23f' })), confianza: partida.confianza, carnet: textoCarnet(jug), puntos: jug.puntos, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
+    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: (jug.esp.blanca ? `${jug.esp.nombre} · Q cambia` : `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}`) + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : '') + (jug.inv.botin?.length ? ` · ${jug.inv.botin.length} robados` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, lugar: mm.int === 'casa' ? 'Casa ajena' : mm.int === 'prision' ? 'Cárcel de Cala Negra' : null, marcas: libres.filter(m => m.aro.visible).map(m => ({ x: m.punto[0], z: m.punto[1], color: m.carcel ? '#f4f4f4' : '#ffd23f' })), confianza: partida.confianza, carnet: textoCarnet(jug), puntos: jug.puntos, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
     en.finFotograma();
   }
   function avanza(dt) {
@@ -261,7 +279,7 @@ async function arranca() {
     c.getContext('2d').drawImage(lienzo, (W - ancho) / 2, (H - alto) / 2, ancho, alto, 0, 0, c.width, c.height); fotoCarnet = c.toDataURL('image/jpeg', .85);
     escena.background = antes.fondo; escena.fog = antes.niebla; Object.assign(cam3, { far: antes.far, fov: antes.fov }); cam3.updateProjectionMatrix();
   } catch (e) { console.warn('Sin foto de carnet:', e); }
-  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, robo, carcel, libres, correLibre, yo, personajes, desbloquea, datosInventario, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
+  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, atestado, robo, carcel, libres, correLibre, yo, personajes, desbloquea, datosInventario, historia, empiezaHistoria, ambiente, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url, get fotoCarnet() { return fotoCarnet; } }; // para pruebas
   alCambiar(); menuInicio(); addEventListener('storage', () => { if (!empezada) menuInicio(); });
   ren.setAnimationLoop(t => { const dt = Math.min(.05, (t - ultimo) / 1000 || .016); if (ultimo) fps += (1000 / (t - ultimo) - fps) * .05; ultimo = t; if (!pausa) avanza(dt); suena(dt); ren.render(escena, cam3); });
 }

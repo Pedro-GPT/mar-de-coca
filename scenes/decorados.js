@@ -65,6 +65,8 @@ export function creaDecorados(escena, col) {
     for (let k = 0; k <= 8; k++) muro(-24 + k * 6, -19.5, .3, 9, 3.4, M.pared);
     for (let k = 0; k < 8; k++) { const x = -21 + k * 6; caja(g, M.acero, x - 1.6, .45, -22.5, 2, .06, .9); caja(g, M.manta, x - 1.6, .51, -22.5, 1.9, .14, .85); if (k !== 3) { rejas(g, x, -15.2, 5.6, 3.4, 'x'); col.caja(X + x, -15.2, 5.8, .3, 3.4); } else { rejas(g, x - 1.9, -15.2, 1.8, 3.4, 'x'); rejas(g, x + 1.9, -15.2, 1.8, 3.4, 'x'); col.caja(X + x - 1.9, -15.2, 1.9, .3, 3.4); col.caja(X + x + 1.9, -15.2, 1.9, .3, 3.4); } }
     caja(g, M.negro, -3, 1.6, -23.75, 1, .7, .05); // ventana de tu celda
+    D.prision.puerta = rejas(g, -3, -15.2, 2, 3.4, 'x'); D.prision.puerta.visible = false; // se cierra de noche (modo historia)
+    D.prision.hoyo = new THREE.Mesh(new THREE.CircleGeometry(.5, 20).rotateX(-Math.PI / 2), M.negro); D.prision.hoyo.position.set(-1.2, .02, -23); D.prision.hoyo.visible = false; g.add(D.prision.hoyo);
     // Comedor (este) y taller (oeste): tres paredes y la entrada al patio
     for (const s of [-1, 1]) { const cx = s * 21; muro(cx, -1, 16, .3, 3.2); muro(cx, 17, 16, .3, 3.2); muro(cx - s * 8, 4, .3, 6, 3.2, M.pared); muro(cx - s * 8, 14, .3, 6, 3.2, M.pared); caja(g, M.techo, cx, 3.2, 8, 16, .2, 18.3); }
     for (const z of [3, 7, 11, 15]) { caja(g, M.madera, 21, 0, z - 1, 9, .75, 1.1); col.caja(X + 21, z - 1, 9, 1.1, .75); } // mesas del comedor

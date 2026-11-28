@@ -1,12 +1,12 @@
 // Motor de misiones: sigue el grafo de pasos de missions/*.json. Sin Three.js.
 // El "mundo" ejecuta cada tipo de paso (mundoMision.js en el juego; uno falso en las pruebas).
-export const TIPOS = ['dialogo', 'llamada', 'mensaje', 'escena', 'decision', 'ir', 'interactuar', 'mantener', 'esperar', 'perder', 'vender', 'combate', 'interior', 'salir', 'poner', 'si', 'fin', 'final'];
+export const TIPOS = ['dialogo', 'llamada', 'mensaje', 'escena', 'decision', 'ir', 'interactuar', 'mantener', 'esperar', 'perder', 'vender', 'combate', 'interior', 'salir', 'poner', 'si', 'fin', 'final', 'charla', 'pelea', 'tener'];
 export class Cancelada extends Error { }
 export function cumple(c, e) { // e: {marcas, confianza, dinero, estrellas}
   return (!c.marca || !!e.marcas[c.marca]) && (!c.sinMarca || !e.marcas[c.sinMarca]) && (c.confianzaMin == null || e.confianza >= c.confianzaMin) && (c.confianzaMax == null || e.confianza <= c.confianzaMax) && (c.dineroMin == null || e.dinero >= c.dineroMin) && (c.estrellasMax == null || e.estrellas <= c.estrellasMax);
 }
 // Destinos posibles de un paso
-export const salidas = (n) => n.tipo === 'decision' ? n.opciones.map(o => o.sig) : n.tipo === 'si' ? [n.sig, n.sino] : n.tipo === 'vender' || (n.tipo === 'ir' && n.fallo) ? [n.sig, n.fallo] : n.tipo === 'fin' || n.tipo === 'final' ? [] : [n.sig];
+export const salidas = (n) => n.tipo === 'decision' ? n.opciones.map(o => o.sig) : n.tipo === 'si' ? [n.sig, n.sino] : n.tipo === 'vender' || n.tipo === 'pelea' || (n.tipo === 'ir' && n.fallo) ? [n.sig, n.fallo] : n.tipo === 'fin' || n.tipo === 'final' ? [] : [n.sig];
 export function valida(m) {
   const E = (t) => { throw new Error(`Misión ${m.id}: ${t}`); };
   if (!m.pasos?.[m.inicio]) E('falta el paso inicial');
@@ -32,7 +32,7 @@ export class Misiones {
       let sig = n.sig;
       if (n.tipo === 'si') sig = cumple(n.cond, this.estado()) ? n.sig : n.sino;
       else if (n.tipo === 'decision') { const o = await this.mundo.decision({ ...n, id: m.id + '.' + id }); sig = n.opciones.find(q => q.id === o.id).sig; }
-      else { const r = await this.mundo[n.tipo](n, m); if (n.tipo === 'vender' || (n.tipo === 'ir' && n.fallo)) sig = r ? n.sig : n.fallo; }
+      else { const r = await this.mundo[n.tipo](n, m); if (n.tipo === 'vender' || n.tipo === 'pelea' || (n.tipo === 'ir' && n.fallo)) sig = r ? n.sig : n.fallo; }
       if (tk !== this.token) throw new Cancelada();
       if (n.tipo === 'fin') { this.activa = null; return { resultado: n.resultado, paso: id }; }
       if (n.tipo === 'final') { this.activa = null; return { final: n.final, paso: id }; }
@@ -40,5 +40,5 @@ export class Misiones {
     }
     throw new Error(`Misión ${m.id}: demasiados pasos`);
   }
-  corta() { this.token++; this.mundo.corta?.(); }
+  corta() { this.token++; this.activa = null; this.mundo.corta?.(); } // al cortar, ya no hay misión en curso
 }

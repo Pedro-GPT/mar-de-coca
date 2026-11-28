@@ -38,6 +38,12 @@ export class MundoMision {
   async dialogo(n) { await this.cine.ponDatos('dialogo', planosDialogo(n), { ...this.vars }, n.lugar || 'despacho'); }
   async escena(n) { await this.cine.pon(n.escena, { ...this.vars, ...n.vars, rendido: n.rendido }); }
   async llamada(n) { this.sonido.pon('telefono'); for (const [quien, texto] of n.lineas) { const t = 1.6 + texto.length * .05; this.msg = { quien: '📞 ' + quien, texto, t }; let q = 0; await this.hasta(dt => (q += dt) > t); } }
+  // Conversación en subtítulos (sirve en la cárcel, donde no hay escenas de calle)
+  async charla(n) { this.sonido.pon('mensaje'); for (const [quien, texto] of n.lineas) { const t = 1.8 + texto.length * .055; this.msg = { quien, texto, t }; let q = 0; await this.hasta(dt => (q += dt) > t); } }
+  // Pelea cuerpo a cuerpo (modo historia): la lleva historiaJuego.js. true si ganas
+  async pelea(n) { this._marca(n); this.historia.empiezaPelea(n); const r = await this.hasta(() => this.historia.estadoPelea()); this.historia.acabaPelea(); this._fin(); return r === 'gana'; }
+  // Espera a que tengas algo (arma, herramienta o material). n.item: id o lista de ids
+  async tener(n) { this.objetivo = n.objetivo; await this.hasta(() => [].concat(n.item).some(i => this.historia.tiene(i))); this._fin(); }
   async mensaje(n) { this.sonido.pon('mensaje'); this.msg = { quien: n.quien || 'Ayuda', texto: n.texto, t: n.dur || 7 }; }
   decision(n) { return this.decide(n); }
   // Con n.seg hay tiempo límite: devuelve false si no llegas a tiempo (el motor sigue por n.fallo)

@@ -12,10 +12,11 @@ export function dificultad(n) {
     pago: Math.min(4000, 1500 + 250 * n),
   };
 }
-export function atraco(n) {
+// desde: 'dentro' (entra y empieza) o 'aviso' (ya estás dentro: empieza donde estés)
+export function atraco(n, desde = 'dentro') {
   const d = dificultad(n), X = 1820, hay = d.guardias > 0;
   return {
-    id: 'atraco', titulo: 'Atraco al banco', libre: true, inicio: 'dentro',
+    id: 'atraco', titulo: 'Atraco al banco', libre: true, inicio: desde,
     pasos: {
       dentro: { tipo: 'interior', lugar: 'banco', entra: [0, 7], gente: [[-4, 1.5, 'rendirse'], [4.2, 2.2, 'rendirse']], sig: 'aviso' },
       aviso: { tipo: 'mensaje', quien: 'Atraco', texto: hay ? `Esta vez te esperaban: ${d.guardias} guardia${d.guardias > 1 ? 's' : ''} armado${d.guardias > 1 ? 's' : ''}.` : 'Nadie se lo espera. Ve a la caja fuerte.', sig: hay ? 'guardias' : 'caja' },

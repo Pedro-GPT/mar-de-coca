@@ -115,7 +115,7 @@ export class Ley {
   paso(dt, cam) {
     const j = this.jug, b = this.b; this.t += dt; this.n++; this.tRadio -= dt; if (this.tRadio < 0) this.radio = ''; this.visto = Math.max(0, this.visto - dt);
     if (this.fin) return this._final(dt);
-    if (this.interior) { if (j.modo === 'herido') this._acaba('abatido'); return; }
+    if (this.interior) { if (j.modo === 'herido' && !this.sinAbatido) this._acaba('abatido'); return; } // sinAbatido: modo historia (vas a la enfermería)
     // Vigilantes: cada uno mira 10 veces por segundo, repartidos
     const V = [...this.policias.filter(p => p.viva), ...this.camaras.filter(c => c.vida)];
     V.forEach((p, k) => { p.ac2 = (p.ac2 || 0) + dt; if ((this.n + k) % 6) return; const q = p.ac2; p.ac2 = 0; const esC = p instanceof CamaraSeg, al = esC ? p.alcance : b.estrellas ? 32 : 18; if (dist(p, j) > al + 2) { p.ve = null; p.sospecha = Math.max(0, p.sospecha - .22 * q); } else this._mira(p, { x: p.x, y: esC ? p.y + .1 : p.y + 1.65, z: p.z, th: p.th }, al, esC ? p.semi : b.estrellas ? .95 : .65, q); });
