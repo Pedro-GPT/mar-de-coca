@@ -19,6 +19,8 @@ import { MundoMision } from './systems/mundoMision.js';
 import { Hud } from './ui/hud.js';
 import { Menu, pantallaTienda } from './ui/menu.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
+import { Calle } from './systems/calle.js';
+import { atraco, dificultad, PUERTA_BANCO } from './systems/atraco.js';
 import { CALIDADES, leeOpciones, guardaOpciones, guarda, carga, borra, nueva, aplica } from './systems/guardado.js';
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search);
 addEventListener('error', e => { $('carga').textContent = 'Error: ' + e.message; });
@@ -53,7 +55,7 @@ async function arranca() {
   const conPantalla = async (p) => { pantalla = true; en.suelta(); const r = await p; pantalla = false; vuelve(); return r; };
   const vuelve = () => { en.suelta(); ultimo = 0; juega(); };
   async function desenlace(t) {
-    const m = mis.activa, enMision = !!m; mis.corta(); await new Promise(r => setTimeout(r, t === 'detenido' ? 900 : 0));
+    const m = mis.activa, enMision = !!m && !m.libre; mis.corta(); if (m?.libre) mis.activa = null; // el atraco libre no tiene punto de control await new Promise(r => setTimeout(r, t === 'detenido' ? 900 : 0));
     if (m && m[t === 'detenido' ? 'alDetener' : 'alMorir']) { mm.despeja(); const c = m[t === 'detenido' ? 'alDetener' : 'alMorir']; await cine.pon(t === 'detenido' ? 'arresto' : 'abatido', { rendido: ley.fin?.rendido }); mis.activa = null; await finDe(c, m); campanaDesde(0); return; }
     const sigue = () => { mm.despeja(); const f = mis.foto; if (enMision && f) { partida.marcas = { ...f.marcas }; partida.confianza = Math.max(0, f.confianza - 3); partida.decisiones.length = f.n; } else autoguarda(); campanaDesde(partida.siguiente, enMision ? mis.control || m.inicio : null); }; const hist = { ...ley.b.historial };
     if (t === 'detenido') {
@@ -84,6 +86,20 @@ async function arranca() {
         hud.cartel('Misión completada', { limpio: 'Éxito limpio', problemas: 'Éxito con problemas', traicion: 'Has traicionado a Salvatierra' }[r.resultado], 6); sonido.pon('logro'); i++; partida.siguiente = i; ley.limpia({ x: 30, z: 214 }); Object.assign(control, { x: 30, z: 214 }); const mio = jug.inv.coches.at(-1); if (mio) sacaCoche(mio, 24, 204.6); autoguarda();
       }
     } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error de misión: ' + e.message); } }
+  }
+  // ---- Fuera de las misiones: vender por la calle y atracar el banco cuando quieras ----
+  const calle = new Calle({ ley, peatones, sonido }), deAntes = ley.interaccion;
+  const banco = (j, en) => {
+    if (mis.activa || mm.int || j.modo !== 'pie' || Math.hypot(j.x - PUERTA_BANCO[0], j.z - PUERTA_BANCO[1]) > 2.6) return false;
+    if (ley.b.estrellas) { j.aviso = 'Con la policía detrás no puedes atracar el banco'; return true; }
+    const n = partida.atracos || 0; j.aviso = 'E: atracar el banco · ' + (n ? `${n + 1}.º atraco: más vigilancia` : 'el primero'); if (en.pulsada('KeyE')) atracoLibre(); return true;
+  };
+  ley.interaccion = (j, en) => calle.interaccion(j, en, !mis.activa) || banco(j, en) || deAntes(j, en);
+  async function atracoLibre() {
+    const n = partida.atracos || 0, d = dificultad(n); partida.atracos = n + 1; // cuenta al entrar: cada intento sube la dificultad
+    mis.corta(); mm.despeja(); mis.control = null; hud.cartel('Atraco al banco', n ? `${n + 1}.º · ${d.guardias} guardia${d.guardias > 1 ? 's' : ''}` : 'El primero', 4);
+    try { await mis.corre(atraco(n)); } catch (e) { if (!(e instanceof Cancelada)) { console.error(e); ley.di('Error del atraco: ' + e.message); } return; }
+    hud.cartel('Atraco completado', `Botín: ${d.pago.toLocaleString('es-ES')} €`, 6); sonido.pon('logro'); autoguarda(); campanaDesde(partida.siguiente);
   }
   // ---- Partida guardada, opciones y tiendas ----
   let prueba = false; const LIM = { misiones: lista.length, armas: Object.keys(ARMAS), ropas: PRENDAS.length, coches: Object.keys(COCHES) };
@@ -143,15 +159,15 @@ async function arranca() {
 
   function simula(dt, lento) { if (lento) en.suelta();
     if (en.pulsada('KeyV')) jug.alternaVisor();
-    cam.raton(en.mx, en.my); jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
+    cam.raton(en.mx, en.my); calle.paso(dt); jug.paso(dt, en, cam); ciudad.paso(dt); cuadro++;
     if (!mm.int) { trafico.paso(dt, jug, ley.personas); peatones.paso(dt, jug, ley); } ley.paso(dt, cam); mm.paso(dt);
     for (const p of ley.personas) if (p.activa) p.dibuja(dt, ciudad, cam3.position, cuadro);
     for (const c of coches) { c.g.visible = Math.hypot(c.x - jug.x, c.z - jug.z) < 260; if (c !== jug.coche && !c.trafico && !(ley.patrullas.includes(c) && !c.control)) { if (Math.hypot(c.vx, c.vz) > .05) c.paso(dt, { gas: 0, dir: 0, mano: true }, ciudad, coches); else c.pinta(dt); } }
     const enCoche = jug.modo === 'coche', v = enCoche ? Math.abs(jug.coche.v) : 0;
-    cam.paso(dt, { x: jug.x, y: jug.y, z: jug.z }, enCoche ? { alto: 1.5, dist: 6.2 + v * .04, lado: 0, fov: 62 + v * .35 } : jug.mirando ? { alto: jug.agachado ? 1.15 : 1.55, dist: 1.6, lado: .58, fov: 48 } : { alto: jug.agachado ? 1.15 : 1.5, dist: jug.visor != null ? 3.6 : 2.9, lado: jug.visor != null ? 0 : .42, fov: 60 });
+    cam.paso(dt, { x: jug.x, y: jug.y, z: jug.z }, enCoche ? { alto: 1.5, dist: 6.2 + v * .04, lado: 0, fov: 62 + v * .35 } : jug.mirando ? { alto: jug.agachado ? 1.15 : 1.55, dist: jug.esp.zoom ? .9 : 1.6, lado: .58, fov: jug.esp.zoom || 48 } : { alto: jug.agachado ? 1.15 : 1.5, dist: jug.visor != null ? 3.6 : 2.9, lado: jug.visor != null ? 0 : .42, fov: 60 });
     luz.target.position.set(jug.x, 0, jug.z); luz.position.copy(luz.target.position).addScaledVector(sol, 160); cielo.position.copy(cam3.position);
     $('visor').hidden = jug.visor == null; if (jug.visor != null) $('visor').textContent = `← ${jug.nombres[jug.visor]} (${jug.visor + 1}/${jug.nombres.length}) →  ·  V: salir`;
-    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}`, chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, confianza: partida.confianza, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
+    hud.pinta({ x: jug.x, z: jug.z, th: jug.th, yaw: cam.yaw, vida: jug.vida, dinero: jug.dinero, estrellas: ley.b.estrellas, ley, ropa: jug.ropa, coche: jug.coche, balas: `${jug.esp.nombre} ${jug.balas} / ${jug.reserva}` + (jug.inv.paquetes ? ` · ${jug.inv.paquetes} paquetes` : '') + (jug.inv.tabaco ? ` · ${jug.inv.tabaco} cigarrillos` : ''), chaleco: jug.chaleco, herido: jug.tHerido || 0, dt, objetivo: mm.objetivo, mision: mm, confianza: partida.confianza, aviso: jug.aviso, mira: jug.mirando, vel: enCoche ? v * 3.6 : null, coches });
     en.finFotograma();
   }
   function avanza(dt) {
@@ -162,7 +178,7 @@ async function arranca() {
   }
   const suena = (dt) => sonido.paso(dt, pausa || pantalla || cine.activo ? null : { jug, yaw: cam.yaw, patrullas: ley.patrullas.filter(c => !c.control || Math.hypot(c.x - jug.x, c.z - jug.z) < 60), trafico: trafico.l, heli: ley.heli.visible ? ley.heli.position : null, peatones: peatones.l, estrellas: ley.b.estrellas, visto: ley.visto > 0, combate: mm.rivales.some(p => p.viva && p.modo === 'rival'), dentro: !!mm.int });
   simula(.016);
-  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url }; // para pruebas
+  globalThis.__J = { jug, cam, en, coches, ley, peatones, trafico, mod, ciudad, ren, escena, cam3, simula, avanza, cine, partida, mis, mm, lista, campanaDesde, control, decide, ui, PRUEBAS, ejecuta, get decision() { return decision; }, juega, sonido, hud, pon, empieza, sacaCoche, calle, atracoLibre, autoguarda, op, alCambiar, guardado, LIM, dibuja: () => ren.render(escena, cam3), get fps() { return fps; }, url: per.url }; // para pruebas
   alCambiar(); menuInicio(); addEventListener('storage', () => { if (!empezada) menuInicio(); });
   ren.setAnimationLoop(t => { const dt = Math.min(.05, (t - ultimo) / 1000 || .016); if (ultimo) fps += (1000 / (t - ultimo) - fps) * .05; ultimo = t; if (!pausa) avanza(dt); suena(dt); ren.render(escena, cam3); });
 }

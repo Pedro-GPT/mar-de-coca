@@ -20,7 +20,7 @@ export class Persona {
     if (tipo !== 'civil') { this.arma = creaArma(p.esq); this.arma.visible = false; }
     this.g.visible = false; escena.add(this.g);
   }
-  pon(x, z, estado = 'ruta') { Object.assign(this, { x, z, y: .15, activa: true, estado, vida: this.especial ? 160 : 100, sospecha: 0, t: 0, vel: 0, levanta: 0, cubre: null, agachada: false, apunta: false, llama: 0, desvio: 0, quieta: 0 }); this.g.visible = true; this.anim.ponTorso(null); this.anim.pon('quieto', .01); }
+  pon(x, z, estado = 'ruta') { Object.assign(this, { x, z, y: .15, activa: true, estado, vida: this.especial ? 160 : 100, sospecha: 0, t: 0, vel: 0, levanta: 0, cubre: null, agachada: false, apunta: false, llama: 0, tratado: false, trato: 0, desvio: 0, quieta: 0 }); this.g.visible = true; this.anim.ponTorso(null); this.anim.pon('quieto', .01); }
   quita() { this.activa = false; this.g.visible = false; }
   get viva() { return this.activa && this.estado !== 'caida'; }
   // Avanza hacia (tx,tz). Si se atasca contra un muro, rodea unos instantes
@@ -72,6 +72,7 @@ export class Peatones {
       if (!p.activa || Math.hypot(p.x - j.x, p.z - j.z) > 150) { if (Math.random() < dt * 2) this._nace(p, j); else if (p.activa) p.quita(); continue; }
       p.t += dt;
       if (p.estado === 'caida') { if (p.levanta && p.t > p.levanta) { p.alza('huye'); p.de = { x: j.x, z: j.z }; } else if (p.t > 25) p.quita(); continue; }
+      if (p.trato > 0) { p.trato -= dt; p.para(dt); continue; } // le están ofreciendo algo (systems/calle.js)
       if (p.llama > 0) { p.llama -= dt; p.para(dt); if (p.llama <= 0) { ley.llamada(p); p.estado = 'huye'; p.t = 0; p.de = { x: j.x, z: j.z }; } continue; }
       if (p.estado === 'huye') { const a = Math.atan2(p.x - p.de.x, p.z - p.de.z) + Math.sin(p.k) * .4; p.ve_(p.x + Math.sin(a) * 10, p.z + Math.cos(a) * 10, 4.3, dt, this.ciudad); if (p.t > 9) { p.estado = 'ruta'; p.manz = { x: Math.max(-240, Math.min(240, Math.floor((p.x + 280) / 80) * 80 - 240)), z: Math.max(-160, Math.min(160, Math.floor((p.z + 280) / 80) * 80 - 240)) }; this._ruta(p); } continue; }
       const t = p.esquina[p.ie]; if (p.ve_(t.x, t.z, p.v, dt, this.ciudad) < 1) p.ie = (p.ie + p.sg) % 4;

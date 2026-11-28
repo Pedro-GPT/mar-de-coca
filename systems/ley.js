@@ -52,15 +52,15 @@ export class Ley {
   }
   llamada(p) { this.llamadas--; if (!p.vio) return; this.b.delito(p.delito, p.vio); this.b.desc = { ropa: p.vio.ropa, coche: p.vio.coche }; this.di('Radio: un vecino ha llamado. Unidad de camino.'); }
   // Disparo del jugador: devuelve la distancia al blanco alcanzado o null
-  impacto(o, d, max) {
-    const oye = this.jug.inv.silenciador ? 14 : 45; this.peatones.asusta(this.jug.x, this.jug.z, oye); let m = null, t = max;
+  impacto(o, d, max, perdigon) { // perdigon: 2.º y siguientes de un disparo de escopeta (no se cuentan como otro disparo)
+    const oye = this.jug.inv.silenciador ? 14 : 45; if (!perdigon) this.peatones.asusta(this.jug.x, this.jug.z, oye); let m = null, t = max;
     for (const p of this.personas) if (p.viva && p.modo !== 'sigue') { // cápsula vertical aproximada
       const A = d.x * d.x + d.z * d.z; if (A < 1e-6) continue; const u = ((p.x - o.x) * d.x + (p.z - o.z) * d.z) / A; if (u < 0 || u > t) continue;
       const y = o.y + d.y * u - p.y; if (y < 0 || y > 1.8 || Math.hypot(o.x + d.x * u - p.x, o.z + d.z * u - p.z) > .32) continue; m = p; t = u; p.cabezazo = y > 1.5;
     }
     for (const c of this.camaras) if (c.vida) { const v = new THREE.Vector3(c.x - o.x, c.y + .25 - o.y, c.z - o.z), u = v.dot(d); if (u > 0 && u < t + .6 && v.addScaledVector(d, -u).length() < .35) { c.rompe(); this.delito('disparo', oye); return u; } }
     if (m) { const cae = m.herir(m.cabezazo ? this.jug.esp.cabeza : this.jug.esp.dano), pol = m.tipo === 'policia' || m.tipo === 'paisano'; if (cae) m.llama = 0; this.delito(pol ? (cae ? 'matarPolicia' : 'agredirPolicia') : cae ? 'matar' : 'herir', oye); return t; }
-    this.delito('disparo', oye); return null;
+    if (!perdigon) this.delito('disparo', oye); return null;
   }
   roba(c) {
     if (c.policia && this.patrullas.includes(c)) { this.patrullas.splice(this.patrullas.indexOf(c), 1); this.delito('agredirPolicia', 40); }

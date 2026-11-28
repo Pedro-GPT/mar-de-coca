@@ -7,7 +7,7 @@ import { ARMAS } from './tienda.js';
 const angDif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export class Jugador {
   constructor(escena, ciudad, per, coches) {
-    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false };
+    this.cargas = {}; this.armaId = 'pistola'; this.chaleco = 0; this.inv = { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0 }; this.cigarro = 0;
     Object.assign(this, { escena, ciudad, coches, esq: per.esq, anim: per.anim, x: -80, z: 108, y: .15, th: Math.PI, vel: 0, modo: 'pie', agachado: false, rendido: false, vida: 100, balas: 12, reserva: 60, coche: null, espera: 0, dinero: 250, ropa: 0, tinte: per.tinte, tDisparo: 99, mundo: null, ritmo: 1, aviso: '' });
     escena.add(this.esq.raiz); this.g = this.esq.raiz; this.nombres = Object.keys(CATALOGO);
     // Pistola sujeta a la mano derecha: en reposo (T) el cañón sigue los dedos y el pulgar queda arriba
@@ -34,7 +34,39 @@ export class Jugador {
     this.arma.visible = !!this.anim.torso && this.anim.torso !== 'impacto' || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
     if (this.modo !== 'coche' || this.visor != null) { this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(0, this.th, 0); }
     else { const c = this.coche, p = c.punto(.38, -.25); this.g.position.set(p.x, c.y, p.z); this.g.rotation.set(0, c.th, 0); }
+    this._fuma(dt, en);
   }
+  // ---- Tabaco: T enciende un cigarrillo (dura unos 40 s) o lo tira. Solo se ve: no cambia nada del juego ----
+  _fuma(dt, en) {
+    if (en.pulsada('KeyT') && (this.modo === 'pie' || this.modo === 'coche') && this.visor == null) {
+      if (this.cigarro > 0) { this.cigarro = 0; this.mundo?.di?.('Tiras el cigarrillo.'); }
+      else if (this.inv.tabaco > 0) { this.inv.tabaco--; this.cigarro = 40; this.tCalada = 2; this.sonido?.pon('mechero'); }
+      else this.mundo?.di?.('No te queda tabaco: hay un estanco en el mapa (círculo blanco).');
+    }
+    if (!this.cig) {
+      const papel = new THREE.MeshStandardMaterial({ color: 0xefe9dc, roughness: .8 }), g = this.cig = new THREE.Group(); g.rotation.order = 'YXZ';
+      const cil = (r, l, m, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 8).rotateX(Math.PI / 2), m); o.position.z = z; g.add(o); return o; };
+      cil(.0045, .055, papel, .045); cil(.0047, .022, new THREE.MeshStandardMaterial({ color: 0xc58a4a, roughness: .9 }), .007); this.brasa = cil(.0046, .006, new THREE.MeshBasicMaterial({ color: 0xff5a1a }), .074);
+      const lz = document.createElement('canvas'); lz.width = lz.height = 64; const x = lz.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(lz); this.humo = Array.from({ length: 28 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xd9d9d6, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.vida = 0; this.escena.add(s); return s; });
+      this.escena.add(g); this.tHumo = 0;
+    }
+    const on = this.cigarro > 0 && this.modo !== 'oculto' && this.visor == null; this.cig.visible = on;
+    if (on) {
+      this.cigarro -= dt; if (this.cigarro <= 0) this.mundo?.di?.('Se acabó el cigarrillo.');
+      this.g.updateMatrixWorld(true); const h = this.esq.huesos[this.esq.idx.Head], b = h.getWorldPosition(new THREE.Vector3()), th = this.g.rotation.y, f = new THREE.Vector3(Math.sin(th), 0, Math.cos(th));
+      b.addScaledVector(f, .155).y += .03; // la boca (por fuera de la máscara del soldado), respecto al hueso de la cabeza
+      this.cig.position.copy(b); this.cig.rotation.set(.35, th, 0);
+      const punta = b.clone().addScaledVector(f, .07); punta.y -= .026;
+      this.tCalada -= dt; const calada = this.tCalada < 0 && this.tCalada > -1.2; if (this.tCalada < -4 - Math.random() * 3) this.tCalada = 0;
+      this.brasa.material.color.setHex(calada ? 0xffb04a : 0xff4a12);
+      if ((this.tHumo -= dt) <= 0) { this.tHumo = .22; this._bocanada(punta, .04, .4); }
+      if (this.tCalada < -1.2 && !this.soplo) { this.soplo = true; this.sonido?.pon('calada'); for (let k = 0; k < 4; k++) this._bocanada(b.clone().addScaledVector(f, .05 + k * .05), .09, .75, f); }
+      if (this.tCalada >= 0) this.soplo = false;
+    }
+    for (const s of this.humo || []) if (s.vida > 0) { s.vida -= dt; const k = 1 - s.vida / s.dur; s.position.y += dt * .22; s.position.addScaledVector(s.v, dt); s.scale.setScalar(s.ini + k * .32); s.material.opacity = s.op * (1 - k); if (s.vida <= 0) s.visible = false; }
+  }
+  _bocanada(p, tam, op, f) { const s = this.humo.find(q => q.vida <= 0) || this.humo[0]; s.position.copy(p); s.ini = tam; s.op = op; s.dur = s.vida = 2.2; s.v = f ? f.clone().multiplyScalar(.35) : new THREE.Vector3((Math.random() - .5) * .05, 0, (Math.random() - .5) * .05); s.visible = true; }
   _pie(dt, en, cam) {
     if (en.pulsada('Space')) { this.rendido = !this.rendido; this.agachado = false; }
     if (en.pulsada('KeyC') && !this.rendido) this.agachado = !this.agachado;
@@ -54,7 +86,7 @@ export class Jugador {
     else if (this.vel > .25) { a.pon(this.agachado ? 'andar_agachado' : 'andar'); this.ritmo = atras * this.vel / (this.agachado ? 1.1 : 1.65); }
     else a.pon(this.agachado ? 'agacharse' : 'quieto', .28);
     // Arma
-    for (const [k, id] of ['pistola', 'pesada', 'subfusil'].entries()) if (en.pulsada('Digit' + (k + 1)) && this.inv.armas.includes(id) && id !== this.armaId) this.equipa(id);
+    for (const [k, id] of Object.keys(ARMAS).entries()) if (en.pulsada('Digit' + (k + 1)) && this.inv.armas.includes(id) && id !== this.armaId) this.equipa(id);
     const recarga = a.torso === 'recargar' && !a.torsoTerminado;
     if (this.rendido) a.ponTorso(null);
     else if (recarga) { }
@@ -80,15 +112,20 @@ export class Jugador {
     this.y += (this.ciudad.suelo(this.x, this.z) - this.y) * .25;
   }
   _dispara(cam) {
-    const A = this.esp; this.balas--; this.espera = A.cad; this.sonido?.pon(this.inv.silenciador ? 'disparo_silenciado' : 'disparo' + (this.armaId === 'pistola' ? '' : '_' + this.armaId)); const o = cam.cam.position.clone(), d = cam.dir(); if (A.disp) { d.x += (Math.random() - .5) * A.disp * 2; d.y += (Math.random() - .5) * A.disp * 2; d.z += (Math.random() - .5) * A.disp * 2; d.normalize(); } let t = this.ciudad.col.rayo(o, d, 150);
+    const A = this.esp; this.balas--; this.espera = A.cad; this.sonido?.pon(this.inv.silenciador ? 'disparo_silenciado' : 'disparo' + (this.armaId === 'pistola' ? '' : '_' + this.armaId)); this.tDisparo = 0;
+    for (let k = 0; k < (A.perdigones || 1); k++) this._bala(cam, A, k > 0);
+    this.arma.getWorldPosition(this.luz.position); this.luz.intensity = 30;
+    cam.pitch -= .018 * A.retro; cam.yaw += (Math.random() - .5) * .012 * A.retro; cam.sacudida = .03 * Math.min(2, A.retro); // retroceso
+  }
+  // Una bala (o un perdigón): busca el blanco y deja la marca en la pared
+  _bala(cam, A, perdigon) {
+    const o = cam.cam.position.clone(), d = cam.dir(); if (A.disp) { d.x += (Math.random() - .5) * A.disp * 2; d.y += (Math.random() - .5) * A.disp * 2; d.z += (Math.random() - .5) * A.disp * 2; d.normalize(); } let t = this.ciudad.col.rayo(o, d, 150);
     if (d.y < 0) t = Math.min(t, (o.y - this.y) / -d.y);
-    this.tDisparo = 0; const blanco = this.mundo.impacto(o, d, t); if (blanco) t = blanco;
+    const blanco = this.mundo.impacto(o, d, t, perdigon); if (blanco) t = blanco;
     const p = o.clone().addScaledVector(d, t - .01);
     if (t < 150 && !blanco) { const q = new THREE.Object3D(); q.position.copy(p); const e = [.02, .02]; // normal: se busca el lado de la caja que se ha tocado
       let n = new THREE.Vector3(0, 1, 0); for (const c of this.ciudad.col.cerca(p.x, p.z)) { if (p.y > c.h) continue; for (const [v, nx, nz] of [[p.x - c.x0, -1, 0], [p.x - c.x1, 1, 0], [p.z - c.z0, 0, -1], [p.z - c.z1, 0, 1]]) if (Math.abs(v) < e[0] && p.x > c.x0 - .02 && p.x < c.x1 + .02 && p.z > c.z0 - .02 && p.z < c.z1 + .02) n.set(nx, 0, nz); }
       q.position.addScaledVector(n, .02); q.lookAt(q.position.clone().add(n)); q.updateMatrix(); this.marcas.setMatrixAt(this.nMarca % 60, q.matrix); this.nMarca++; this.marcas.count = Math.min(60, this.nMarca); this.marcas.instanceMatrix.needsUpdate = true; }
-    this.arma.getWorldPosition(this.luz.position); this.luz.intensity = 30;
-    cam.pitch -= .018 * A.retro; cam.yaw += (Math.random() - .5) * .012 * A.retro; cam.sacudida = .03; // retroceso
   }
   // Golpe o bala: lo usarán la policía y las misiones
   herir(n) { if (this.chaleco > 0) { const q = Math.min(this.chaleco, n * .6); this.chaleco -= q; n -= q; } this.tHerido = .5; this.vida = Math.max(0, this.vida - n); if (!this.vida && (this.modo === 'pie' || this.modo === 'coche') && this.modo !== 'herido') { if (this.coche) { const p = this.coche.punto(1.6, -.1); this.coche.vx = this.coche.vz = 0; this.coche.ocupado = false; this.coche = null; this.x = p.x; this.z = p.z; } this.modo = 'herido'; this.anim.ponTorso(null); this.anim.pon('caer_herido'); } else if (this.modo === 'pie') this.anim.ponTorso('impacto', .06, true); }

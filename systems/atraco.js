@@ -1,0 +1,31 @@
+// Atraco libre al banco: se puede repetir cuando quieras fuera de las misiones, y cada vez es más difícil.
+// Devuelve una misión con el mismo formato que missions/*.json, para que la juegue el mismo motor. Sin Three.js.
+export const PUERTA_BANCO = [0, 23];
+const SITIOS_GUARDIA = [[-5.5, -4], [5.5, -4], [0, -8], [-6, 3], [6, 3]];
+// n: atracos hechos antes de este (0 = el primero)
+export function dificultad(n) {
+  return {
+    guardias: Math.min(SITIOS_GUARDIA.length, n),   // el primero, nadie; luego uno más cada vez
+    vidaGuardia: Math.min(250, 50 + 10 * n),          // sigue subiendo cuando lo demás ya está al máximo (hasta el 21.º)
+    segCaja: Math.min(16, 8 + n),                    // la caja tarda más (más seguridad)
+    estrellas: Math.min(5, 2 + Math.floor(n / 2)),   // al salir, más policía
+    pago: Math.min(4000, 1500 + 250 * n),
+  };
+}
+export function atraco(n) {
+  const d = dificultad(n), X = 1820, hay = d.guardias > 0;
+  return {
+    id: 'atraco', titulo: 'Atraco al banco', libre: true, inicio: 'dentro',
+    pasos: {
+      dentro: { tipo: 'interior', lugar: 'banco', entra: [0, 7], gente: [[-4, 1.5, 'rendirse'], [4.2, 2.2, 'rendirse']], sig: 'aviso' },
+      aviso: { tipo: 'mensaje', quien: 'Atraco', texto: hay ? `Esta vez te esperaban: ${d.guardias} guardia${d.guardias > 1 ? 's' : ''} armado${d.guardias > 1 ? 's' : ''}.` : 'Nadie se lo espera. Ve a la caja fuerte.', sig: hay ? 'guardias' : 'caja' },
+      ...(hay ? { guardias: { tipo: 'combate', objetivo: 'Reduce a los guardias', rivales: SITIOS_GUARDIA.slice(0, d.guardias).map(([x, z]) => [X + x, z]), vida: d.vidaGuardia, sig: 'caja' } } : {}),
+      caja: { tipo: 'mantener', objetivo: 'Abre la caja fuerte y llena las bolsas', punto: [X, -6.2], radio: 2.2, seg: d.segCaja, accion: 'Vaciando la caja…', sig: 'salida' },
+      salida: { tipo: 'interactuar', objetivo: 'Sal del banco', punto: [X, 8], radio: 2.2, accion: 'salir', sig: 'fuera' },
+      fuera: { tipo: 'salir', sig: 'calor' },
+      calor: { tipo: 'poner', estrellas: d.estrellas, sig: 'perder' },
+      perder: { tipo: 'perder', objetivo: 'Despista a la policía con el botín', sig: 'fin' },
+      fin: { tipo: 'fin', resultado: 'problemas', pago: 0, sinEscena: true, efectos: { dinero: d.pago }, reaccion: '' },
+    },
+  };
+}

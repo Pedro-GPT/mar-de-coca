@@ -18,9 +18,9 @@ export const guardaOpciones = (almacen, o) => escribe(almacen, CLAVE_OP, o);
 // Solo se copian datos: ni coches, ni personas, ni nada de Three.js
 export function foto(partida, jug) {
   return {
-    v: VERSION, fecha: Date.now(), siguiente: partida.siguiente, confianza: partida.confianza, marcas: { ...partida.marcas }, misiones: { ...partida.misiones }, decisiones: partida.decisiones.map(d => ({ ...d })),
+    v: VERSION, fecha: Date.now(), siguiente: partida.siguiente, confianza: partida.confianza, marcas: { ...partida.marcas }, misiones: { ...partida.misiones }, decisiones: partida.decisiones.map(d => ({ ...d })), atracos: partida.atracos || 0,
     dinero: jug.dinero, reserva: jug.reserva, cargas: { ...jug.cargas }, armaId: jug.armaId, chaleco: jug.chaleco, ropa: jug.ropa,
-    inv: { armas: [...jug.inv.armas], silenciador: jug.inv.silenciador, ropas: [...jug.inv.ropas], coches: [...jug.inv.coches], abogado: jug.inv.abogado },
+    inv: { armas: [...jug.inv.armas], silenciador: jug.inv.silenciador, ropas: [...jug.inv.ropas], coches: [...jug.inv.coches], abogado: jug.inv.abogado, paquetes: jug.inv.paquetes || 0, tabaco: jug.inv.tabaco || 0 },
   };
 }
 export const guarda = (almacen, partida, jug) => escribe(almacen, CLAVE, foto(partida, jug));
@@ -32,15 +32,15 @@ export function carga(almacen, lim) {
   const armas = lista(i.armas, x => lim.armas.includes(x), ['pistola']), ropas = lista(i.ropas, x => Number.isInteger(x) && x >= 0 && x < lim.ropas, [0]), cargas = {};
   for (const a of armas) cargas[a] = num(objeto(g.cargas)[a], 0, 99, 0);
   return {
-    fecha: num(g.fecha, 0, 1e15, 0), siguiente: Math.floor(num(g.siguiente, 0, lim.misiones - 1, 0)), confianza: num(g.confianza, 0, 100, 50), marcas: { ...objeto(g.marcas) }, misiones: { ...objeto(g.misiones) }, decisiones: Array.isArray(g.decisiones) ? g.decisiones.filter(d => d && d.resumen) : [],
+    fecha: num(g.fecha, 0, 1e15, 0), siguiente: Math.floor(num(g.siguiente, 0, lim.misiones - 1, 0)), confianza: num(g.confianza, 0, 100, 50), marcas: { ...objeto(g.marcas) }, misiones: { ...objeto(g.misiones) }, decisiones: Array.isArray(g.decisiones) ? g.decisiones.filter(d => d && d.resumen) : [], atracos: Math.floor(num(g.atracos, 0, 999, 0)),
     dinero: Math.round(num(g.dinero, 0, 1e7, 250)), reserva: Math.round(num(g.reserva, 0, 999, 60)), cargas, armaId: armas.includes(g.armaId) ? g.armaId : 'pistola', chaleco: num(g.chaleco, 0, 100, 0), ropa: ropas.includes(g.ropa) ? g.ropa : 0,
-    inv: { armas, ropas, silenciador: !!i.silenciador, coches: lista(i.coches, x => lim.coches.includes(x), []), abogado: !!i.abogado },
+    inv: { armas, ropas, silenciador: !!i.silenciador, coches: lista(i.coches, x => lim.coches.includes(x), []), abogado: !!i.abogado, paquetes: Math.floor(num(i.paquetes, 0, 99, 0)), tabaco: Math.floor(num(i.tabaco, 0, 99, 0)) },
   };
 }
 // Partida nueva
-export const nueva = () => ({ siguiente: 0, confianza: 50, marcas: {}, misiones: {}, decisiones: [], dinero: 250, reserva: 60, cargas: { pistola: 12 }, armaId: 'pistola', chaleco: 0, ropa: 0, inv: { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false } });
+export const nueva = () => ({ siguiente: 0, confianza: 50, marcas: {}, misiones: {}, decisiones: [], atracos: 0, dinero: 250, reserva: 60, cargas: { pistola: 12 }, armaId: 'pistola', chaleco: 0, ropa: 0, inv: { armas: ['pistola'], silenciador: false, ropas: [0], coches: [], abogado: false, paquetes: 0, tabaco: 0 } });
 export function aplica(g, partida, jug) {
-  const { siguiente, confianza, marcas, misiones, decisiones, ...j } = g; delete j.v; delete j.fecha;
-  Object.assign(partida, { siguiente, confianza, marcas, misiones, decisiones });
+  const { siguiente, confianza, marcas, misiones, decisiones, atracos = 0, ...j } = g; delete j.v; delete j.fecha;
+  Object.assign(partida, { siguiente, confianza, marcas, misiones, decisiones, atracos }); jug.cigarro = 0;
   jug.inv = j.inv; jug.cargas = j.cargas; jug.dinero = j.dinero; jug.reserva = j.reserva; jug.chaleco = j.chaleco; jug.equipa(j.armaId); jug.vistete(j.ropa);
 }

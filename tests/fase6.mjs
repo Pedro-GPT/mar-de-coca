@@ -20,7 +20,7 @@ assert.equal(guarda(null, new Partida(null), Object.assign(jug(), nueva())), fal
 // Tiendas: nada gratis, nada sin dinero, nada dos veces
 for (const t in TIENDAS) for (const { id } of catalogo(t, { ...nueva(), dinero: 1e5 }, { robo: 2 })) {
   const j = structuredClone({ ...nueva(), dinero: 0 }), a = catalogo(t, j, { robo: 2 }).find(q => q.id === id);
-  if (a.accion === 'comprar') { assert(a.precio > 0, id); assert(!compra(t, id, j, { robo: 2 }).ok); assert.equal(j.dinero, 0); j.dinero = a.precio; assert(compra(t, id, j, { robo: 2 }).ok, id); assert.equal(j.dinero, 0); if (!['balas', 'expediente'].includes(id)) { const b = catalogo(t, j, { robo: 2 }).find(q => q.id === id); assert.notEqual(b.accion, 'comprar', id); } }
+  if (a.accion === 'comprar') { assert(a.precio > 0, id); assert(!compra(t, id, j, { robo: 2 }).ok); assert.equal(j.dinero, 0); j.dinero = a.precio; assert(compra(t, id, j, { robo: 2 }).ok, id); assert.equal(j.dinero, 0); if (!['balas', 'expediente', 'paquetes', 'tabaco'].includes(id)) { const b = catalogo(t, j, { robo: 2 }).find(q => q.id === id); assert.notEqual(b.accion, 'comprar', id); } }
 }
 assert(!compra('armas', 'inventado', { ...nueva() }).ok);
 // Coches comprados: más rápidos que el normal y en orden de precio
