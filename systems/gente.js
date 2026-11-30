@@ -19,9 +19,30 @@ export function vistePreso(p, colores) {
   if (p.tipo === 'fuerte') { sinMangas(p.esq); ponMusculos(p.esq, [0xdcab8a, 0xd29c78, 0xe4b898][p.k % 3], .95 + (p.k % 3) * .08); } // camiseta de tirantes, más ancha
   ponCamisetaPreso(p.esq, colores.outfit_top || '#e8e4da', p.tipo === 'fuerte' ? .028 : 0);
 }
+// Pañuelo de banda atado a la cabeza: tela con dibujo ajustada a la frente, nudo detrás y dos puntas colgando.
+// Se mide la cabeza (vértices a la altura de la frente) para que quede pegado y se cuelga del hueso de la cabeza
+const telas = {};
+function tela(color) {
+  if (telas[color]) return telas[color];
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'), base = '#' + new THREE.Color(color).getHexString();
+  g.fillStyle = base; g.fillRect(0, 0, 128, 32); g.strokeStyle = 'rgba(255,255,255,.85)'; g.fillStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5;
+  g.fillRect(0, 2, 128, 1.5); g.fillRect(0, 28.5, 128, 1.5); // ribetes
+  for (let x = 6; x < 128; x += 16) { g.beginPath(); g.arc(x, 16, 4.5, 0, 7); g.stroke(); g.beginPath(); g.arc(x, 16, 1.4, 0, 7); g.fill(); g.beginPath(); g.arc(x + 8, 9, 1.2, 0, 7); g.arc(x + 8, 23, 1.2, 0, 7); g.fill(); } // dibujo de bandana
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  return telas[color] = new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide });
+}
 export function ponPanuelo(p, color) {
-  const h = p.esq.huesos[p.esq.idx.Head], es = 1 / h.getWorldScale(new THREE.Vector3()).x, m = new THREE.Mesh(new THREE.TorusGeometry(.105, .022, 6, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: .9 }));
-  const inv = h.getWorldQuaternion(new THREE.Quaternion()).invert(); m.quaternion.copy(inv); m.position.set(0, .1, .01).applyQuaternion(inv).multiplyScalar(es); m.scale.setScalar(es); h.add(m); return m;
+  const E = p.esq, h = E.huesos[E.idx.Head], M = tela(color), v = new THREE.Vector3(); E.raiz.updateMatrixWorld(true);
+  let cara = null; E.raiz.traverse(o => { if (o.isSkinnedMesh && /head$/i.test(o.name)) cara = o; });
+  // Medidas de la cabeza a la altura de la frente
+  let alto = -1e9; const pts = []; if (cara) { const n = cara.geometry.attributes.position.count; for (let i = 0; i < n; i++) { cara.getVertexPosition(i, v).applyMatrix4(cara.matrixWorld); pts.push(v.clone()); alto = Math.max(alto, v.y); } }
+  const yb = alto - .075, b = new THREE.Box3(); for (const q of pts) if (Math.abs(q.y - yb) < .012) b.expandByPoint(q);
+  const c = b.isEmpty() ? h.getWorldPosition(new THREE.Vector3()).setY(yb) : b.getCenter(new THREE.Vector3()), rx = b.isEmpty() ? .085 : (b.max.x - b.min.x) / 2 + .012, rz = b.isEmpty() ? .1 : (b.max.z - b.min.z) / 2 + .012;
+  const g = new THREE.Group(); g.position.set(c.x, yb, c.z);
+  const banda = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.04, .05, 28, 1, true), M); banda.scale.set(rx, 1, rz); banda.rotation.x = -.12; banda.castShadow = true; g.add(banda); // algo más baja por delante
+  const nudo = new THREE.Mesh(new THREE.SphereGeometry(.022, 10, 8), M); nudo.scale.set(1.3, .9, .8); nudo.position.set(0, .004, -rz - .006); g.add(nudo);
+  for (const s of [-1, 1]) { const punta = new THREE.Mesh(new THREE.PlaneGeometry(.034, .1).translate(0, -.05, 0), M); punta.position.set(s * .012, -.004, -rz - .012); punta.rotation.set(.35, 0, s * .32); g.add(punta); }
+  E.raiz.add(g); g.updateMatrixWorld(true); h.attach(g); return g;
 }
 export class Persona {
   constructor(escena, mod, tipo, k) {
