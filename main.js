@@ -113,11 +113,14 @@ async function arranca() {
   // Banco: entras como un cliente más. Si sacas la pistola dentro, empieza el atraco ahí mismo (sin cambiar de escena)
   let enBanco = false;
   const banco = (j, en) => {
-    if (mis.activa || j.modo !== 'pie') return false;
-    if (enBanco && mm.int === 'banco') { if (Math.hypot(j.x - 1820, j.z - 8) > 2.2) return false; j.aviso = 'E: salir del banco'; if (en.pulsada('KeyE')) { enBanco = false; mm.despeja(); } return true; }
+    // El banco está abierto siempre, también con una misión en curso: la misión queda para luego (Salvatierra vuelve a llamar al salir).
+    // Solo no se ofrece si la misión que llevas te está mandando justo al banco (esa la lleva la misión)
+    if (j.modo !== 'pie') return false; const m = mis.activa;
+    if (enBanco && mm.int === 'banco') { if (Math.hypot(j.x - 1820, j.z - 8) > 2.2) return false; j.aviso = 'E: salir del banco'; if (en.pulsada('KeyE')) { enBanco = false; mm.despeja(); campanaDesde(partida.siguiente); } return true; }
     if (mm.int || Math.hypot(j.x - PUERTA_BANCO[0], j.z - PUERTA_BANCO[1]) > 2.6) return false;
+    if (m && mm.punto && Math.hypot(mm.punto[0] - PUERTA_BANCO[0], mm.punto[1] - PUERTA_BANCO[1]) < 30) return false;
     if (ley.b.estrellas) { j.aviso = 'Con la policía detrás no te dejan entrar'; return true; }
-    j.aviso = 'E: entrar en el Banco del Litoral'; if (en.pulsada('KeyE')) { enBanco = true; mis.corta(); mm.interior({ lugar: 'banco', entra: [0, 7], gente: [[-4, 1.5, 'quieto'], [4.2, 2.2, 'hablar'], [-5.4, -3.2, 'quieto']] }); ley.di('Estás dentro del banco. Si sacas la pistola, será un atraco.'); } return true;
+    j.aviso = m && !m.libre ? `E: entrar en el Banco del Litoral (la misión «${m.titulo}» queda para luego)` : 'E: entrar en el Banco del Litoral'; if (en.pulsada('KeyE')) { enBanco = true; mis.corta(); mm.interior({ lugar: 'banco', entra: [0, 7], gente: [[-4, 1.5, 'quieto'], [4.2, 2.2, 'hablar'], [-5.4, -3.2, 'quieto']] }); ley.di('Estás dentro del banco. Si sacas la pistola, será un atraco.'); } return true;
   };
   const vigilaBanco = () => { if (!enBanco || mis.activa || mm.int !== 'banco' || !(jug.mirando || jug.tDisparo < .3)) return; enBanco = false; for (const p of mm.gente || []) p.fija = 'rendirse'; sonido.pon('grito', jug); atracoLibre(true); };
   const robo = new Robo({ escena, D: cine.D, jug, ley, mm, sonido });
