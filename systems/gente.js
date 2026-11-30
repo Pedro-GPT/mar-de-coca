@@ -1,7 +1,7 @@
 // Personas controladas por IA: peatones, policías de uniforme, de paisano y unidad especial
 import * as THREE from 'three';
 import { creaPersona } from './cargaPersonaje.js';
-import { ponUniforme, arreglaCuerpo, ponCamisetaPreso } from './uniforme.js';
+import { ponUniforme, arreglaCuerpo, ponCamisetaPreso, sinMangas, ponMusculos } from './uniforme.js';
 import { creaArma } from './arma.js';
 import { difAng, XS, ZS } from './rutas.js';
 import { CATALOGO } from '../animations/catalogo.js';
@@ -15,7 +15,9 @@ export function vistePreso(p, colores) {
   p.tinte(colores);
   p.g.traverse(o => { if (!o.isMesh) return; const n = o.name.toLowerCase(); if (n.includes('headwear')) o.visible = false;
     if (n.includes('outfit_top') || n.includes('outfit_bottom')) for (const m of [].concat(o.material)) if (m.map) { m.map = null; m.needsUpdate = true; } });
-  if (p.tipo !== 'fuerte' && !p._camiseta) { p._camiseta = true; ponCamisetaPreso(p.esq, colores.outfit_top || '#e8e4da'); }
+  if (p._camiseta) return; p._camiseta = true;
+  if (p.tipo === 'fuerte') { sinMangas(p.esq); ponMusculos(p.esq, [0xdcab8a, 0xd29c78, 0xe4b898][p.k % 3], .95 + (p.k % 3) * .08); } // camiseta de tirantes, más ancha
+  ponCamisetaPreso(p.esq, colores.outfit_top || '#e8e4da', p.tipo === 'fuerte' ? .028 : 0);
 }
 export function ponPanuelo(p, color) {
   const h = p.esq.huesos[p.esq.idx.Head], es = 1 / h.getWorldScale(new THREE.Vector3()).x, m = new THREE.Mesh(new THREE.TorusGeometry(.105, .022, 6, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: .9 }));
@@ -24,16 +26,16 @@ export function ponPanuelo(p, color) {
 export class Persona {
   constructor(escena, mod, tipo, k) {
     const opc = tipo === 'policia' ? { tintes: mod.policia.url.startsWith('http') ? { outfit_top: '#1e2b4c', outfit_bottom: '#1a2133', footwear: '#151515', hair: e(['#ffffff', '#4a3a30', '#151515'], k) } : {}, alto: 1.76 + (k % 4) * .03 } : { tintes: { outfit_top: e(TOPS, k), outfit_bottom: e(BOT, k * 3 + 1), wolf3d_hair: e(['#ffffff', '#4a3a30', '#151515'], k) }, alto: 1.68 + (k * 37 % 16) / 100 };
-    // 'fuerte': presos musculados (el cuerpo del protagonista, con su camiseta y pantalón de preso; más grandes y algo más morenos)
-    const p = tipo === 'fuerte' ? creaPersona(mod.prota, { alto: 1.84 + (k % 3) * .05, tintes: { '': ['#ffffff', '#e6d6c8', '#d2bca8'][k % 3] } }) : creaPersona(tipo === 'policia' ? mod.policia : mod.civil, opc);
+    // 'fuerte': presos musculados (el cuerpo de civil, más alto; vistePreso les quita las mangas y les pone músculos)
+    const p = tipo === 'fuerte' ? creaPersona(mod.civil, { alto: 1.9 + (k % 3) * .06 }) : creaPersona(tipo === 'policia' ? mod.policia : mod.civil, opc);
     Object.assign(this, { tipo, esq: p.esq, anim: p.anim, g: p.esq.raiz, tinte: p.tinte, x: 0, y: .15, z: 0, th: 0, vel: 0, activa: false, estado: 'ruta', vida: 100, sospecha: 0, t: 0, k, desvio: 0, quieta: 0, cad: 0, ritmo: 1 });
     // Si hay models/policia.glb se usa tal cual; si no, uniforme sobre el cuerpo provisional
-    const m = tipo === 'policia' ? mod.policia : mod.civil; if (m.url.startsWith('http') && tipo !== 'fuerte') arreglaCuerpo(p.esq, k, tipo === 'policia');
+    const m = tipo === 'policia' ? mod.policia : mod.civil; if (m.url.startsWith('http')) arreglaCuerpo(p.esq, k, tipo === 'policia');
     if (tipo === 'policia' && mod.policia.url.startsWith('http')) ponUniforme(p.esq, k);
     if (tipo !== 'civil') { this.arma = creaArma(p.esq); this.arma.visible = false; }
     this.g.visible = false; escena.add(this.g);
   }
-  pon(x, z, estado = 'ruta') { Object.assign(this, { x, z, y: .15, activa: true, estado, vida: this.especial ? 160 : 100, sospecha: 0, t: 0, vel: 0, levanta: 0, muerto: false, sangra: 0, cubre: null, agachada: false, apunta: false, llama: 0, tratado: false, trato: 0, desvio: 0, quieta: 0 }); this.g.visible = true; this.anim.ponTorso(null); this.anim.pon('quieto', .01); }
+  pon(x, z, estado = 'ruta') { Object.assign(this, { x, z, y: .15, activa: true, estado, vida: this.especial ? 160 : 100, sospecha: 0, t: 0, vel: 0, levanta: 0, muerto: false, sangra: 0, cacheado: false, cubre: null, agachada: false, apunta: false, llama: 0, tratado: false, trato: 0, desvio: 0, quieta: 0 }); this.g.visible = true; this.anim.ponTorso(null); this.anim.pon('quieto', .01); }
   quita() { this.activa = false; this.g.visible = false; }
   get viva() { return this.activa && this.estado !== 'caida'; }
   // Avanza hacia (tx,tz). Si se atasca contra un muro, rodea unos instantes
@@ -85,6 +87,9 @@ export class Peatones {
     for (const p of this.l) {
       if (!p.activa || Math.hypot(p.x - j.x, p.z - j.z) > 150) { if (Math.random() < dt * 2) this._nace(p, j); else if (p.activa) p.quita(); continue; }
       p.t += dt;
+      if (p.estado === 'caida' && p.modo === 'rehen') p.modo = null;
+      if (p.estado === 'caida' && p.llama > 0) { p.llama = 0; ley.llamadas--; ley.di('No ha llegado a llamar a nadie.'); } // el chivato o el atracado, callados a tiempo
+      if (p.estado === 'atracado') { p.para(dt); p.mira(j.x, j.z, dt); if (p.t > 3) { p.modo = null; p.estado = 'ruta'; p.llama = 6; p.delito = 'robo'; p.vio = { ropa: j.ropa, coche: j.coche, x: j.x, z: j.z }; ley.llamadas++; ley.di('Se aleja temblando y saca el móvil para llamar a la policía…'); } continue; }
       if (p.estado === 'caida') { if (p.levanta && p.t > p.levanta) { p.alza('huye'); p.de = { x: j.x, z: j.z }; } else if (p.t > 25) p.quita(); continue; }
       if (p.trato > 0) { p.trato -= dt; p.para(dt); continue; } // le están ofreciendo algo (systems/calle.js)
       if (p.llama > 0) { p.llama -= dt; p.para(dt); if (p.llama <= 0) { ley.llamada(p); p.estado = 'huye'; p.t = 0; p.de = { x: j.x, z: j.z }; } continue; }

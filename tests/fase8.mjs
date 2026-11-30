@@ -1,6 +1,6 @@
 // Carnet por puntos y campaña de 10 misiones (cálculos): node tests/fase8.mjs
 import assert from 'node:assert/strict';
-import { CARNET, PERDIDA, accidente, retira, pendientes, retirado, texto, TITULAR } from '../systems/carnet.js';
+import { CARNET, PERDIDA, accidente, retira, pendientes, retirado, texto, TITULAR, examen, PREGUNTAS } from '../systems/carnet.js';
 import { catalogo, compra } from '../systems/tienda.js';
 import { DELITOS } from '../systems/busqueda.js';
 import { PENAS } from '../systems/partida.js';
@@ -21,7 +21,8 @@ assert(DELITOS.sinCarnet > 0 && PENAS.sinCarnet);
 // Autoescuela: curso (+6, máx. 15) o carnet nuevo si te lo retiraron
 { const j = { ...structuredClone(nueva()), dinero: 5000 }; assert.equal(j.puntos, CARNET.inicial);
   assert.equal(catalogo('autoescuela', j)[0].id, 'curso'); compra('autoescuela', 'curso', j); assert.equal(j.puntos, CARNET.max); assert.equal(catalogo('autoescuela', j)[0].accion, 'puesto');
-  j.puntos = 0; const l = catalogo('autoescuela', j); assert.deepEqual(l.map(a => a.id), ['nuevo']); compra('autoescuela', 'nuevo', j); assert.equal(j.puntos, CARNET.nuevo.puntos); assert.equal(j.dinero, 5000 - CARNET.curso.precio - CARNET.nuevo.precio); }
+  j.puntos = 0; const l = catalogo('autoescuela', j); assert.deepEqual(l.map(a => a.id), ['nuevo']); compra('autoescuela', 'nuevo', j); assert.equal(j.puntos, CARNET.nuevo.puntos); assert.equal(j.dinero, 5000); /* el carnet no se paga: es un examen */
+  const ex = examen(3); assert.equal(ex.length, 3); assert.equal(new Set(ex.map(q => q.p)).size, 3); for (const q of ex) { assert.equal(q.ops.length, 3); assert(q.ops.includes(q.ok)); } for (const q of PREGUNTAS) assert.equal(new Set(q.r).size, 3); }
 // Se guarda; un valor raro se corrige
 { const d = {}, al = { getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }, p = new Partida(al), j = { equipa() { }, vistete() { } }; aplica(nueva(), p, j); j.puntos = 4; j.multas = [{ tipo: 'atropello', p: 4 }]; guarda(al, p, j);
   const LIM = { misiones: 10, armas: ['pistola'], ropas: 6, coches: [] }; assert.equal(carga(al, LIM).puntos, 4); assert.deepEqual(carga(al, LIM).multas, [{ tipo: 'atropello', p: 4 }], 'los puntos pendientes también se guardan');
