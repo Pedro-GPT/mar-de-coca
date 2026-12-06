@@ -5,8 +5,18 @@ import { CASAS, SITIOS, MAX_BOTIN, ESPERA_CASA, FORZAR, plan, coger } from './ro
 export class Robo {
   constructor({ escena, D, jug, ley, mm, sonido }) {
     Object.assign(this, { escena, D, jug, ley, mm, sonido, dentro: null, t: 0, robadas: new Map(), reloj: 0 });
-    const madera = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: .6 }), m = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: .4 });
-    for (const [x, z, th] of CASAS) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.15, .08), madera); p.position.set(x - Math.sin(th) * 1.27, 1.075 + .15, z - Math.cos(th) * 1.27); p.rotation.y = th; escena.add(p); const k = new THREE.Mesh(new THREE.SphereGeometry(.04), m); k.position.copy(p.position).add(new THREE.Vector3(Math.cos(th) * .4, 0, -Math.sin(th) * .4).addScaledVector(new THREE.Vector3(Math.sin(th), 0, Math.cos(th)), .05)); escena.add(k); }
+    // Las casas que se pueden robar son puertas marrones de verdad de los edificios (ciudad.portales): para cada sitio de CASAS,
+    // la más cercana que dé a una acera libre. El punto de la casa queda en la acera, 1,27 m delante de la puerta
+    const col = ley.ciudad?.col, P = ley.ciudad?.portales || [];
+    const libre = (q) => { const r = { ...q }; col.resolver(r, .34); return Math.hypot(r.x - q.x, r.z - q.z) < .05; };
+    const elegidas = []; this.casas = CASAS.map(([x0, z0]) => {
+      const l = P.map(p => ({ p, d: Math.hypot(p.x - x0, p.z - z0) })).sort((a, b) => a.d - b.d);
+      for (const { p } of l) { const f = { x: Math.sin(p.th), z: Math.cos(p.th) }, q = { x: p.x + f.x * 1.27, z: p.z + f.z * 1.27 };
+        if (col && libre(q) && libre({ x: p.x + f.x * .5, z: p.z + f.z * .5 }) && !elegidas.some(c => Math.hypot(c[0] - q.x, c[1] - q.z) < 20)) { const c = [+q.x.toFixed(2), +q.z.toFixed(2), p.th]; elegidas.push(c); return c; } }
+      return [x0, z0, 0];
+    });
+    for (const [x, z] of this.casas) {
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(.7, .045, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe08a2e })); aro.position.set(x, .2, z); escena.add(aro); } // aro naranja: esta puerta se puede forzar
   }
   _malla(id) {
     const g = new THREE.Group(), c = (a, h, f, color, y = 0, z = 0, em) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, h, f), new THREE.MeshStandardMaterial({ color, roughness: .5, ...(em ? { emissive: em, emissiveIntensity: .4 } : {}) })); o.position.set(0, y + h / 2, z); o.castShadow = true; g.add(o); };
@@ -35,7 +45,7 @@ export class Robo {
       return true;
     }
     if (j.modo !== 'pie') return this._suelta();
-    const c = CASAS.find(([x, z]) => Math.hypot(j.x - x, j.z - z) < 1.6); if (!c) return this._suelta();
+    const c = this.casas.find(([x, z, th]) => Math.hypot(j.x - x, j.z - z) < 1.8 || Math.hypot(j.x - (x - Math.sin(th) * 1.27), j.z - (z - Math.cos(th) * 1.27)) < 1.6); if (!c) return this._suelta(); // en el aro o pegado a la puerta
     // Con una misión en curso también se puede: la misión queda para luego (main.js: pausaMision / retomaMision)
     const deja = !libre && this.mision?.(); const extra = deja ? ` (la misión «${deja}» queda para luego)` : '';
     if (this.ley.b.estrellas) { j.aviso = 'Con la policía detrás no puedes entrar a robar'; return false; }

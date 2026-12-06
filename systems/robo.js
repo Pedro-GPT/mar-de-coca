@@ -2,7 +2,8 @@
 // Lo robado va a la mochila (jug.inv.botin) y se vende en el mercado negro. Algunas casas tienen alarma.
 // Aquí solo los cálculos (sin Three.js); la parte que se ve está en roboCasa.js
 // Puertas robables: [x, z, rumbo]: el punto está en la acera, delante de la fachada
-export const CASAS = [[-220, -170.9, 0], [-260, -91.1, 0], [-260, 89, 0], [-220, 188.6, 0], [-160, -50.9, 0], [-180, 9.1, 0], [-140, 88.7, 0], [-240, -233.9, 0]];
+// (medidas contra las fachadas de la ciudad: la puerta queda pegada a la pared y el punto, en la acera libre)
+export const CASAS = [[-220, -189.16, 3.1416], [-260, -108.93, 3.1416], [-260, 110.05, 0], [-220, 188.68, 0], [-160, -50.86, 0], [-180, 29.04, 0], [-140, 109.69, 0], [-240, -188.78, 3.1416]];
 export const OBJETOS = {
   tv: { nombre: 'el televisor', valor: [180, 320] }, consola: { nombre: 'la consola', valor: [120, 220] }, portatil: { nombre: 'el portátil', valor: [200, 380] },
   joyas: { nombre: 'el joyero', valor: [300, 650] }, cuadro: { nombre: 'el cuadro', valor: [80, 400] }, cartera: { nombre: 'la cartera', dinero: [40, 160] },
