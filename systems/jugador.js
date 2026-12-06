@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CATALOGO } from '../animations/catalogo.js';
 import { creaArma } from './arma.js';
+const LARGAS = ['subfusil', 'escopeta', 'fusil', 'rifle']; // se cogen con las dos manos (posturas apuntar_larga, disparar_larga y portar)
 const ATAQUE = { navaja: 'tajo', pincho: 'tajo', porra: 'porrazo' }, ATAQUES = ['golpe', 'tajo', 'porrazo'];
 import { ROPA } from './gente.js';
 import { ARMAS } from './tienda.js';
@@ -20,7 +21,7 @@ export class Jugador {
   get esp() { return ARMAS[this.armaId]; }
   get balas() { return this.cargas[this.armaId] || 0; }
   set balas(n) { this.cargas[this.armaId] = Math.min(n, this.esp.cap); }
-  equipa(id) { if (!ARMAS[id]) return; this.arma.visible = false; this.armaId = id; this.arma = this.modelos[id] ||= creaArma(this.esq, id); if (['recargar', 'apuntar', 'disparar'].includes(this.anim.torso)) this.anim.ponTorso(null); }
+  equipa(id) { if (!ARMAS[id]) return; this.arma.visible = false; this.armaId = id; this.arma = this.modelos[id] ||= creaArma(this.esq, id); if (['recargar', 'apuntar', 'disparar', 'apuntar_larga', 'disparar_larga', 'portar'].includes(this.anim.torso)) this.anim.ponTorso(null); }
   sinBalas() { this.cargas = {}; this.reserva = 0; }
   // Q: pasa a la siguiente arma blanca que tengas (los puños siempre)
   siguienteBlanca() { const l = ['punos', ...Object.keys(ARMAS).filter(k => ARMAS[k].blanca && k !== 'punos' && this.inv.armas.includes(k))], i = l.indexOf(this.armaId); this.equipa(l[(i + 1) % l.length]); this.mundo?.di?.('En la mano: ' + this.esp.nombre); }
@@ -34,12 +35,19 @@ export class Jugador {
     this.g.visible = this.modo !== 'oculto';
     this.anim.estado.cab = this.mirando ? -cam.pitch * 57.3 : 0;
     this.anim.paso(dt, this.ritmo);
-    this.arma.visible = this.esp.blanca ? this.armaId !== 'punos' && this.modo === 'pie' : !!this.anim.torso && !['impacto', 'encender', 'calada'].includes(this.anim.torso) || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
+    const larga = LARGAS.includes(this.armaId);
+    this.arma.visible = this.esp.blanca ? this.armaId !== 'punos' && this.modo === 'pie' : larga ? this.modo === 'pie' && !['encender', 'calada'].includes(this.anim.torso) && !this.rendido : !!this.anim.torso && !['impacto', 'encender', 'calada'].includes(this.anim.torso) || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
     if (this.modo !== 'coche' || this.visor != null) { this.g.position.set(this.x, this.y, this.z); this.g.rotation.set(0, this.th, 0); }
     else { const c = this.coche, p = c.punto(.38, -.25); this.g.position.set(p.x, c.y, p.z); this.g.rotation.set(0, c.th, 0); }
     this._fuma(dt, en);
     // Armas blancas: el mango dentro del puño (justo delante de la muñeca). En reposo o en guardia, hacia arriba;
     // al atacar siguen al antebrazo: el pincho apunta adelante en el tajo y la porra baja con el brazo
+    // Armas largas: el cañón va de la mano derecha a la izquierda (y el arma, derecha hacia arriba)
+    if (larga && this.arma.visible) {
+      this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), dir = pos(E.idx.LMano).sub(pos(E.idx.RMano)).normalize();
+      const qm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
+      this.arma.quaternion.copy(this.arma.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qm));
+    }
     const d = this.esp.blanca && this.arma.visible && this.arma.children[0];
     if (d) {
       this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), mano = pos(E.idx.RMano), ante = mano.clone().sub(pos(E.idx.RAnte)).normalize();
@@ -121,9 +129,10 @@ export class Jugador {
       if (a.torso === 'recargar') { const n = Math.max(0, Math.min(this.esp.cap - this.balas, this.reserva)); this.balas += n; this.reserva -= n; }
       if (en.pulsada('KeyR') && this.balas < this.esp.cap && this.reserva) { a.ponTorso('recargar'); this.sonido?.pon('recarga'); }
       else if (apunta) {
-        if ((en.dispara || (this.esp.auto && en.mantiene && this.balas)) && !this.espera) { if (this.balas) { this._dispara(cam); a.ponTorso('disparar', .05, true); } else if (this.reserva) { a.ponTorso('recargar'); this.sonido?.pon('recarga'); } else this.sonido?.pon('vacio'); }
-        else if (a.torso !== 'disparar' || a.torsoTerminado) a.ponTorso('apuntar', .18);
-      } else if (!['impacto', 'encender', 'calada'].includes(a.torso) || a.torsoTerminado) a.ponTorso(null, .25);
+        const L = LARGAS.includes(this.armaId), AP = L ? 'apuntar_larga' : 'apuntar', DS = L ? 'disparar_larga' : 'disparar';
+        if ((en.dispara || (this.esp.auto && en.mantiene && this.balas)) && !this.espera) { if (this.balas) { this._dispara(cam); a.ponTorso(DS, .05, true); } else if (this.reserva) { a.ponTorso('recargar'); this.sonido?.pon('recarga'); } else this.sonido?.pon('vacio'); }
+        else if (a.torso !== DS || a.torsoTerminado) a.ponTorso(AP, .18);
+      } else if (!['impacto', 'encender', 'calada'].includes(a.torso) || a.torsoTerminado) a.ponTorso(LARGAS.includes(this.armaId) && this.modo === 'pie' ? 'portar' : null, .25);
     }
     // Interacciones: contenedor, ropa, coche
     if (!this.rendido && this.mundo.interaccion(this, en)) return;
