@@ -1,7 +1,7 @@
 // Robo de casas, misiones secundarias y cárcel jugable (cálculos): node tests/fase9.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CASAS, OBJETOS, SITIOS, MAX_BOTIN, plan, coger, valorBotin } from '../systems/robo.js';
+import { CASAS, OBJETOS, SITIOS, MAX_BOTIN, plan, coger, valorBotin, CAJA, pista } from '../systems/robo.js';
 import { CARCEL, Condena, tiempo, reloj } from '../systems/carcel.js';
 import { Misiones, valida, salidas } from '../systems/misiones.js';
 import { Partida } from '../systems/partida.js';
@@ -14,6 +14,12 @@ for (let i = 0; i < 200; i++) { let s = i * 9301 + 49297; const r = () => (s = (
   for (let k = 0; k < 6; k++) coger(j, { id: 'tv', nombre: 'el televisor', valor: 100 }); assert.equal(j.inv.botin.length, MAX_BOTIN, 'no caben más de ' + MAX_BOTIN);
   const t = { ...structuredClone(nueva()), dinero: 0 }; t.inv.botin = j.inv.botin; const v = catalogo('negro', t).find(a => a.id === 'botin'); assert.equal(v.precio, valorBotin(j.inv.botin)); assert(compra('negro', 'botin', t).ok); assert.equal(t.dinero, v.precio); assert.equal(t.inv.botin.length, 0); assert(!compra('negro', 'botin', t).ok, 'sin botín no se vende nada'); }
 assert(CASAS.length >= 6);
+// Caja fuerte: pistas cifra a cifra y, buscando a medias, siempre se abre dentro de los intentos
+assert.deepEqual(pista('472', '472'), ['=', '=', '=']); assert.deepEqual(pista('472', '590'), ['-', '-', '+']);
+for (let n = 0; n < 1000; n++) { const c = String(n).padStart(3, '0'); let lo = [0, 0, 0], hi = [9, 9, 9], k = 0, ok = false;
+  while (k < CAJA.intentos && !ok) { const v = lo.map((a, i) => Math.floor((a + hi[i]) / 2)), s = pista(c, v.join('')); k++; ok = s.every(x => x === '='); s.forEach((x, i) => { if (x === '+') lo[i] = v[i] + 1; if (x === '-') hi[i] = v[i] - 1; }); }
+  assert(ok, 'caja imposible: ' + c); }
+{ let con = 0; for (let i = 0; i < 400; i++) { const p = plan(); if (p.caja) { con++; assert(p.caja.dinero >= 1200 && p.caja.dinero <= 1800 && p.caja.codigo.length === 3); } } assert(con > 120 && con < 320, 'cajas: ' + con); }
 // ---- Condena ----
 assert.equal(tiempo(0), CARCEL.min); assert.equal(tiempo(1e4), CARCEL.max); assert(tiempo(60) > tiempo(20)); assert.equal(reloj(125), '2:05');
 { const c = new Condena(40); const t0 = c.resta; c.suma(-30); assert.equal(c.resta, t0 - 30); c.suma(-1e4); assert.equal(c.resta, 5, 'nunca se sale en el acto'); assert(!c.paso(1)); assert(c.paso(10)); }

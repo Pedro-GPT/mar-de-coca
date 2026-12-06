@@ -17,10 +17,10 @@ import { UiCine } from './ui/cine.js';
 import { Misiones, Cancelada } from './systems/misiones.js';
 import { MundoMision } from './systems/mundoMision.js';
 import { Hud } from './ui/hud.js';
-import { Menu, pantallaTienda, eligePersonaje } from './ui/menu.js';
+import { Menu, pantallaTienda, pantallaCaja, eligePersonaje } from './ui/menu.js';
 import { pintaInventario } from './ui/inventario.js';
 import { RECETAS, MATERIALES, fabricar, falta as faltaReceta, tiene as tieneReceta } from './systems/fabricar.js';
-import { valorBotin, CASAS } from './systems/robo.js';
+import { valorBotin, CASAS, pista } from './systems/robo.js';
 import { elegido, desbloqueado, nuevosDesbloqueos } from './systems/personajes.js';
 import { TITULAR } from './systems/carnet.js';
 import { ARMAS, COCHES, PRENDAS, TIENDAS, catalogo, compra } from './systems/tienda.js';
@@ -125,6 +125,7 @@ async function arranca() {
   const vigilaBanco = () => { if (!enBanco || mis.activa || mm.int !== 'banco' || !(jug.mirando || jug.tDisparo < .3)) return; enBanco = false; for (const p of mm.gente || []) p.fija = 'rendirse'; sonido.pon('grito', jug); atracoLibre(true); };
   const robo = new Robo({ escena, D: cine.D, jug, ley, mm, sonido });
   // Casas: se puede robar aunque lleves una misión; esa misión queda para luego y Salvatierra vuelve a llamar al salir
+  robo.abreCaja = (k) => conPantalla(pantallaCaja(k, pista)); // caja fuerte de las casas
   Object.assign(robo, { mision: () => mis.activa && !mis.activa.libre ? mis.activa.titulo : '', pausaMision: () => mis.corta(), retomaMision: () => campanaDesde(partida.siguiente) });
   const carcel = new CarcelJuego({ escena, mod, ciudad, jug, ley, mm, sonido }); carcel.soldado = !!yo.ropaPreso || per.url.startsWith('http'); mm.mundo.carcel = carcel;
   // Cala Negra · modo historia: otro juego dentro del juego (partida aparte, clave mdc_carcel)

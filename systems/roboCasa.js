@@ -1,6 +1,6 @@
 // Robo en casas: puertas en la calle, objetos dentro y la entrada/salida (los cálculos, en robo.js)
 import * as THREE from 'three';
-import { CASAS, SITIOS, MAX_BOTIN, ESPERA_CASA, FORZAR, plan, coger } from './robo.js';
+import { CASAS, SITIOS, MAX_BOTIN, ESPERA_CASA, FORZAR, CAJA, plan, coger } from './robo.js';
 // Parte del juego (con Three.js): puertas en la calle, objetos dentro y la entrada/salida
 export class Robo {
   constructor({ escena, D, jug, ley, mm, sonido }) {
@@ -37,6 +37,11 @@ export class Robo {
     const D = this.D.casa, d = this.dentro;
     if (d) {
       if (j.modo !== 'pie') return false;
+      // Caja fuerte: E abre el teclado (main.js → ui/menu.js pantallaCaja)
+      const k = d.plan.caja; if (k && !k.abierta && Math.hypot(j.x - (D.x + CAJA.sitio[0]), j.z - (D.z + CAJA.sitio[1])) < 1.4) {
+        j.aviso = k.bloqueada ? 'La caja fuerte está bloqueada' : `E: probar el código de la caja fuerte (${k.quedan} intento${k.quedan === 1 ? '' : 's'})`;
+        if (!k.bloqueada && en.pulsada('KeyE') && this.abreCaja) this.abreCaja(k).then(() => this._trasCaja(k)); return true;
+      }
       const sal = Math.hypot(j.x - D.x, j.z - (D.z + 4.4)) < 1.4;
       if (sal) { j.aviso = 'E: salir de la casa'; if (en.pulsada('KeyE')) this.salir(); return true; }
       const o = d.objetos.find(o => o.malla && Math.hypot(j.x - (D.x + SITIOS[o.id][0]), j.z - (D.z + SITIOS[o.id][1])) < 1.3); if (!o) return false;
@@ -55,13 +60,26 @@ export class Robo {
     const q = Math.round(this.t / FORZAR * 8); j.aviso = 'Forzando la cerradura… ' + '▮'.repeat(q) + '▯'.repeat(8 - q); if (Math.random() < .05) this.sonido?.pon('recarga'); return true;
   }
   _suelta() { this.t = 0; return false; }
+  _trasCaja(k) {
+    const d = this.dentro; if (!d) return;
+    if (k.abierta) { this.jug.dinero += k.dinero; this.sonido?.pon('compra'); this.ley.di(`¡Caja fuerte abierta! Dentro hay ${k.dinero.toLocaleString('es-ES')} €.`); if (d.cajaMalla) d.cajaMalla.puerta.rotation.y = -1.9; }
+    else if (k.bloqueada) { this.ley.di('La caja se ha bloqueado y ha saltado la alarma. ¡Sal ya!'); if (!d.suena) { d.suena = true; d.plan.alarma = true; this.sonido?.pon('alarma'); } }
+  }
   entrar(c) {
     const D = this.D.casa, p = plan(); this.dentro = { casa: c, plan: p, objetos: p.objetos.map(o => ({ ...o })), t: 0, suena: false };
     for (const o of this.dentro.objetos) { const [x, z, y] = SITIOS[o.id]; o.malla = this._malla(o.id); o.malla.position.set(x, y, z); D.g.add(o.malla); }
-    this.mm.interior({ lugar: 'casa', entra: [0, 3.6] }); this.sonido?.pon('puerta'); this.ley.di(`Estás dentro. Hay ${p.objetos.length} cosas de valor. Sal por la puerta cuando acabes.`);
+    if (p.caja) { // caja fuerte: cuerpo gris oscuro, puerta con rueda y teclado
+      const g = new THREE.Group(), gris = new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: .6, roughness: .4 }), oro = new THREE.MeshStandardMaterial({ color: 0xc9a54a, metalness: .8, roughness: .3 });
+      const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(.62, .7, .55), gris); cuerpo.position.y = .35; cuerpo.castShadow = true; g.add(cuerpo);
+      const puerta = new THREE.Group(); puerta.position.set(-.29, .35, .28); g.add(puerta); const hoja = new THREE.Mesh(new THREE.BoxGeometry(.56, .62, .04), gris); hoja.position.x = .29; puerta.add(hoja);
+      const rueda = new THREE.Mesh(new THREE.TorusGeometry(.09, .015, 8, 20), oro); rueda.position.set(.22, .02, .03); puerta.add(rueda);
+      const teclado = new THREE.Mesh(new THREE.BoxGeometry(.12, .16, .02), new THREE.MeshStandardMaterial({ color: 0x111316, emissive: 0x1a5a2a, emissiveIntensity: .5 })); teclado.position.set(.42, .1, .03); puerta.add(teclado);
+      g.position.set(CAJA.sitio[0], 0, CAJA.sitio[1]); D.g.add(g); this.dentro.cajaMalla = Object.assign(g, { puerta });
+    }
+    this.mm.interior({ lugar: 'casa', entra: [0, 3.6] }); this.sonido?.pon('puerta'); this.ley.di(`Estás dentro. Hay ${p.objetos.length} cosas de valor${p.caja ? ' y una caja fuerte en el dormitorio' : ''}. Sal por la puerta cuando acabes.`);
   }
   salir() {
-    const d = this.dentro; this.dentro = null; for (const o of d.objetos) if (o.malla) this.D.casa.g.remove(o.malla);
+    const d = this.dentro; this.dentro = null; for (const o of d.objetos) if (o.malla) this.D.casa.g.remove(o.malla); if (d.cajaMalla) this.D.casa.g.remove(d.cajaMalla);
     this.mm._fuera(); this.robadas.set(d.casa.join(','), this.reloj); this.sonido?.pon('puerta');
     if (this.cortada) { this.cortada = false; this.retomaMision?.(); } // Salvatierra vuelve a llamar
     if (d.suena) { this.mm.poner({ estrellas: 2 }); this.ley.di('La policía llega por la alarma. ¡Escapa!'); }
