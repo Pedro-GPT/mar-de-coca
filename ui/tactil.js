@@ -49,17 +49,22 @@ export function controlesTactiles(en, o) {
     return b;
   };
   const tecla = (cls, txt, c) => boton(cls, txt, () => pulsa(c), () => suelta(c));
-  boton('disparo', '🔫', () => { en.dispara = en.mantiene = true; }, () => { en.mantiene = false; });
-  const mira = boton('apunta', '◎', () => { en.apunta = !en.apunta; mira.classList.toggle('fijo', en.apunta); });
-  tecla('accion', 'E', 'KeyE');
-  tecla('recarga', 'R', 'KeyR');
-  boton('arma', '⇄', () => pulsa(o.siguienteArma()), () => { for (const k of [...en.t]) if (/^Digit|KeyQ/.test(k)) en.t.delete(k); });
-  tecla('agacha', 'C', 'KeyC');
-  tecla('espacio', '✋', 'Space');
-  tecla('fumar', 'T', 'KeyT');
-  tecla('caja', 'G', 'KeyG');
+  const B = {};
+  B.disparo = boton('disparo', '🔫', () => { en.dispara = en.mantiene = true; }, () => { en.mantiene = false; });
+  const mira = B.apunta = boton('apunta', '◎', () => { en.apunta = !en.apunta; mira.classList.toggle('fijo', en.apunta); });
+  B.accion = tecla('accion', 'E', 'KeyE');
+  B.recarga = tecla('recarga', 'R', 'KeyR');
+  B.arma = boton('arma', '⇄', () => pulsa(o.siguienteArma()), () => { for (const k of [...en.t]) if (/^Digit|KeyQ/.test(k)) en.t.delete(k); });
+  B.agacha = tecla('agacha', 'C', 'KeyC');
+  B.espacio = tecla('espacio', '✋', 'Space');
+  B.fumar = tecla('fumar', 'T', 'KeyT');
+  B.caja = tecla('caja', 'G', 'KeyG');
   boton('pausa', '☰', () => o.pausa());
   hace('girar', 'Gira el móvil para jugar en horizontal ↻');
   // Al pausar o abrir una pantalla, se sueltan los dedos
-  return { suelta() { sueltaJoy(); cId = null; en.apunta = false; mira.classList.remove('fijo'); } };
+  return {
+    suelta() { sueltaJoy(); cId = null; en.apunta = false; mira.classList.remove('fijo'); },
+    // Solo se ven los botones que sirven ahora mismo (v: {accion: bool, recarga: bool, …}); si desaparece el de apuntar, deja de apuntar
+    muestra(v) { for (const k in B) { const ver = !!v[k]; if (B[k].hidden === ver) B[k].hidden = !ver; } if (!v.apunta && en.apunta) { en.apunta = false; mira.classList.remove('fijo'); } },
+  };
 }
