@@ -33,7 +33,7 @@ export class Jugador {
     else if (this.modo === 'oculto') this._oculto(dt, en);
     else this._transicion(dt);
     this.g.visible = this.modo !== 'oculto';
-    this.anim.estado.cab = this.mirando ? -cam.pitch * 57.3 : 0;
+    this.anim.estado.cab = this.mirando ? -cam.pitch * 57.3 : 0; this.anim.estado.larga = LARGAS.includes(this.armaId); // la recarga cambia con el arma
     this.anim.paso(dt, this.ritmo);
     const larga = LARGAS.includes(this.armaId);
     this.arma.visible = this.esp.blanca ? this.armaId !== 'punos' && this.modo === 'pie' : larga ? this.modo === 'pie' && !['encender', 'calada'].includes(this.anim.torso) && !this.rendido : !!this.anim.torso && !['impacto', 'encender', 'calada'].includes(this.anim.torso) || ['apuntar', 'disparar', 'recargar'].includes(this.anim.cuerpo);
@@ -44,7 +44,8 @@ export class Jugador {
     // al atacar siguen al antebrazo: el pincho apunta adelante en el tajo y la porra baja con el brazo
     // Armas largas: el cañón va de la mano derecha a la izquierda (y el arma, derecha hacia arriba)
     if (larga && this.arma.visible) {
-      this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), dir = pos(E.idx.LMano).sub(pos(E.idx.RMano)).normalize();
+      this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), recarga = this.anim.torso === 'recargar' && !this.anim.torsoTerminado, f = new THREE.Vector3(Math.sin(this.th), 0, Math.cos(this.th)), izq = new THREE.Vector3(Math.cos(this.th), 0, -Math.sin(this.th));
+      const dir = recarga ? f.multiplyScalar(.85).addScaledVector(izq, .3).add(new THREE.Vector3(0, -.42, 0)).normalize() : pos(E.idx.LMano).sub(pos(E.idx.RMano)).normalize(); // recargando: el arma, hacia abajo y adelante (la izquierda va al cargador)
       const qm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
       this.arma.quaternion.copy(this.arma.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qm));
     }
