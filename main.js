@@ -18,6 +18,7 @@ import { Misiones, Cancelada } from './systems/misiones.js';
 import { MundoMision } from './systems/mundoMision.js';
 import { Hud } from './ui/hud.js';
 import { Menu, pantallaTienda, pantallaCaja, eligePersonaje } from './ui/menu.js';
+import { esTactil, controlesTactiles } from './ui/tactil.js';
 import { pintaInventario } from './ui/inventario.js';
 import { RECETAS, MATERIALES, fabricar, falta as faltaReceta, tiene as tieneReceta } from './systems/fabricar.js';
 import { valorBotin, CASAS, pista } from './systems/robo.js';
@@ -194,7 +195,9 @@ async function arranca() {
   // Personajes: desbloqueos (para siempre, en las opciones) y elección
   function desbloquea(hechas) { const n = nuevosDesbloqueos(personajes, op.desbloqueos, hechas); if (!n.length) return; op.desbloqueos.push(...n); guardaOpciones(guardado, op); for (const id of n) hud.cartel('¡Personaje desbloqueado!', personajes.find(p => p.id === id).nombre + ' · cámbialo en el menú', 7); }
   const cambiaPersonaje = async () => { $('portada').hidden = true; const id = await eligePersonaje(personajes.map(p => ({ ...p, bloqueado: !desbloqueado(p, op.desbloqueos), como: p.desbloqueo?.texto })), yo.id); $('portada').hidden = false; if (id) { op.personaje = id; guardaOpciones(guardado, op); location.reload(); } };
-  const op = leeOpciones(guardado), alCambiar = (k) => {
+  const op = leeOpciones(guardado), tactil = esTactil();
+  if (tactil && !/"calidad"/.test(localStorage.getItem('mdc_opciones') || '')) op.calidad = 'baja'; // en el móvil, de entrada, calidad baja
+  const alCambiar = (k) => {
     if (k) sonido.arranca(); sonido.ajusta(op.volumen / 100, op.musica / 100); cam.sens = .0022 * op.sensibilidad;
     if (!k || k === 'calidad') { const q = CALIDADES[op.calidad]; ren.setPixelRatio(Math.min(devicePixelRatio, q.ppp)); ajusta(); luz.castShadow = !!q.sombra; if (q.sombra && luz.shadow.mapSize.x !== q.sombra) { luz.shadow.mapSize.set(q.sombra, q.sombra); luz.shadow.map?.dispose(); luz.shadow.map = null; } trafico.n = q.trafico; }
     if (k) { guardaOpciones(guardado, op); sonido.pon('mensaje'); }
@@ -250,12 +253,21 @@ async function arranca() {
   for (const c of coches) { c.y = ciudad.suelo(c.x, c.z); c.pinta(.016); }
   const ajusta = () => { ren.setSize(innerWidth, innerHeight, false); cam3.aspect = innerWidth / innerHeight; cam3.updateProjectionMatrix(); }; addEventListener('resize', ajusta); ajusta();
 
-  const juega = () => { $('inventario').hidden = true; sonido.arranca(); pausa = false; en.activa = true; $('portada').hidden = true; $('hud').hidden = false; try { lienzo.requestPointerLock()?.catch?.(() => { }); } catch { } };
-  const para = () => { pausa = true; en.activa = false; en.suelta(); $('portada').hidden = false; menuPausa(); };
+  const juega = () => { $('inventario').hidden = true; sonido.arranca(); pausa = false; en.activa = true; $('portada').hidden = true; $('hud').hidden = false; document.body.classList.add('jugando'); if (tactil) return; try { lienzo.requestPointerLock()?.catch?.(() => { }); } catch { } };
+  const para = () => { pausa = true; en.activa = false; en.suelta(); toques?.suelta(); document.body.classList.remove('jugando'); $('portada').hidden = false; menuPausa(); };
+  // Móvil: joystick, cámara con el dedo y botones (ui/tactil.js). El botón de arma va pasando por las que tienes
+  const siguienteArma = () => {
+    const fuego = Object.keys(ARMAS).filter(k => !ARMAS[k].blanca), mias = fuego.filter(k => jug.inv.armas.includes(k)), blancas = ['punos', ...jug.inv.armas.filter(k => ARMAS[k]?.blanca && k !== 'punos')];
+    const dig = (id) => 'Digit' + (fuego.indexOf(id) + 1), i = mias.indexOf(jug.armaId);
+    if (i >= 0) return i + 1 < mias.length ? dig(mias[i + 1]) : 'KeyQ';
+    if (blancas.indexOf(jug.armaId) < blancas.length - 1 || jug.desarmado || !mias.length) return 'KeyQ';
+    return dig(mias[0]);
+  };
+  const toques = tactil ? controlesTactiles(en, { pausa: () => { if (!pausa && !pantalla) para(); }, siguienteArma, enCoche: () => jug.modo === 'coche' }) : null;
   let empezada = false; lienzo.onclick = () => { if (!pausa && document.pointerLockElement !== lienzo) try { lienzo.requestPointerLock()?.catch?.(() => { }); } catch { } };
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== lienzo && !pausa && !pantalla) para(); });
   addEventListener('keydown', e => { if (e.code === 'Escape' && !pausa && !pantalla) para(); });
-  addEventListener('blur', () => { if (!pausa && !pantalla) para(); });
+  addEventListener('blur', () => { if (!pausa && !pantalla && !tactil) para(); });
 
   // Charla cara a cara: bandas negras, subtítulos y la cámara de mm.encuadra (sin HUD)
   const charlaUI = Object.assign(document.createElement('div'), { id: 'charla', innerHTML: '<i></i><i></i><p></p>' }); document.body.append(charlaUI); let charlaTxt = '';
