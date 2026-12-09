@@ -1,7 +1,7 @@
 // Robo de casas, misiones secundarias y cárcel jugable (cálculos): node tests/fase9.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CASAS, OBJETOS, SITIOS, MAX_BOTIN, plan, coger, valorBotin, CAJA, pista } from '../systems/robo.js';
+import { CASAS, OBJETOS, SITIOS, MAX_BOTIN, plan, coger, valorBotin, CAJA, pista, BOLSA } from '../systems/robo.js';
 import { CARCEL, Condena, tiempo, reloj } from '../systems/carcel.js';
 import { Misiones, valida, salidas } from '../systems/misiones.js';
 import { Partida } from '../systems/partida.js';
@@ -14,6 +14,7 @@ for (let i = 0; i < 200; i++) { let s = i * 9301 + 49297; const r = () => (s = (
   for (let k = 0; k < 6; k++) coger(j, { id: 'tv', nombre: 'el televisor', valor: 100 }); assert.equal(j.inv.botin.length, MAX_BOTIN, 'no caben más de ' + MAX_BOTIN);
   const t = { ...structuredClone(nueva()), dinero: 0 }; t.inv.botin = j.inv.botin; const v = catalogo('negro', t).find(a => a.id === 'botin'); assert.equal(v.precio, valorBotin(j.inv.botin)); assert(compra('negro', 'botin', t).ok); assert.equal(t.dinero, v.precio); assert.equal(t.inv.botin.length, 0); assert(!compra('negro', 'botin', t).ok, 'sin botín no se vende nada'); }
 assert(CASAS.length >= 6);
+{ const j = { dinero: 0, inv: { bolsa: true } }; for (let k = 0; k < 20; k++) coger(j, { id: 'tv', nombre: 'el televisor', valor: 100 }); assert.equal(j.inv.botin.length, BOLSA.cabe, 'con bolsa caben ' + BOLSA.cabe); }
 // Caja fuerte: pistas cifra a cifra y, buscando a medias, siempre se abre dentro de los intentos
 assert.deepEqual(pista('472', '472'), ['=', '=', '=']); assert.deepEqual(pista('472', '590'), ['-', '-', '+']);
 for (let n = 0; n < 1000; n++) { const c = String(n).padStart(3, '0'); let lo = [0, 0, 0], hi = [9, 9, 9], k = 0, ok = false;

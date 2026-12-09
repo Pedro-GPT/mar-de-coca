@@ -49,6 +49,7 @@ export class Jugador {
       const qm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
       this.arma.quaternion.copy(this.arma.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qm));
     }
+    this._bolsa();
     const d = this.esp.blanca && this.arma.visible && this.arma.children[0];
     if (d) {
       this.g.updateMatrixWorld(true); const E = this.esq, pos = (i) => E.huesos[i].getWorldPosition(new THREE.Vector3()), mano = pos(E.idx.RMano), ante = mano.clone().sub(pos(E.idx.RAnte)).normalize();
@@ -57,6 +58,19 @@ export class Jugador {
       d.position.copy(this.arma.worldToLocal(mano.clone().addScaledVector(ante, .07)));
       d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), w.applyQuaternion(this.arma.getWorldQuaternion(new THREE.Quaternion()).invert()));
     }
+  }
+  // Bolsa de deporte (mercado negro): colgada a la espalda, a la altura de los omóplatos
+  _bolsa() {
+    const ver = !!this.inv.bolsa && this.modo === 'pie' && this.g.visible;
+    if (!this.bolsaMalla) { if (!ver) return;
+      const g = this.bolsaMalla = new THREE.Group(), tela = new THREE.MeshStandardMaterial({ color: 0x1d2a3a, roughness: .85 }), negro = new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: .6 });
+      const cuerpo = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .46, 14).rotateZ(Math.PI / 2), tela); cuerpo.castShadow = true; g.add(cuerpo);
+      for (const s of [-1, 1]) { const tapa = new THREE.Mesh(new THREE.CircleGeometry(.12, 14), negro); tapa.position.x = s * .231; tapa.rotation.y = s * Math.PI / 2; g.add(tapa); }
+      const cremallera = new THREE.Mesh(new THREE.BoxGeometry(.4, .012, .02), negro); cremallera.position.set(0, .118, 0); g.add(cremallera);
+      this.escena.add(g); }
+    this.bolsaMalla.visible = ver; if (!ver) return;
+    const E = this.esq, p = E.huesos[E.pecho].getWorldPosition(new THREE.Vector3()), th = this.g.rotation.y;
+    this.bolsaMalla.position.set(p.x - Math.sin(th) * .19, p.y - .16, p.z - Math.cos(th) * .19); this.bolsaMalla.rotation.set(0, th, .15);
   }
   // ---- Tabaco: T enciende un cigarrillo (dura unos 40 s) o lo tira. Solo se ve: no cambia nada del juego ----
   _fuma(dt, en) {

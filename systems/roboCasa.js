@@ -1,6 +1,16 @@
 // Robo en casas: puertas en la calle, objetos dentro y la entrada/salida (los cálculos, en robo.js)
 import * as THREE from 'three';
-import { CASAS, SITIOS, MAX_BOTIN, ESPERA_CASA, FORZAR, CAJA, plan, coger } from './robo.js';
+import { CASAS, SITIOS, ESPERA_CASA, FORZAR, CAJA, plan, coger, capacidad } from './robo.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// Modelos 3D hechos con Hyper3D Rodin (models/objetos): id → [archivo, medida más larga en m]. Si falta alguno, se usa la caja sencilla
+const MODELOS = { cartera: ['cartera', .14, -Math.PI / 2], joyas: ['joyero', .28], portatil: ['portatil', .36], caja: ['caja_fuerte', .72] }; // 3.º: giro en x (la cartera venía de pie: se tumba)
+const plantillas = {};
+for (const [id, [f, t, gx]] of Object.entries(MODELOS)) new GLTFLoader().load(`models/objetos/${f}.glb`, (g) => {
+  const o = g.scene; if (gx) { o.rotation.x = gx; o.updateMatrixWorld(true); } o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  let b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()); o.scale.setScalar(t / Math.max(s.x, s.y, s.z)); o.updateMatrixWorld(true);
+  b = new THREE.Box3().setFromObject(o); const c = b.getCenter(new THREE.Vector3()); o.position.set(-c.x, -b.min.y, -c.z); // centrado y apoyado en el suelo
+  const p = new THREE.Group(); p.add(o); plantillas[id] = p;
+}, undefined, () => { });
 // Parte del juego (con Three.js): puertas en la calle, objetos dentro y la entrada/salida
 export class Robo {
   constructor({ escena, D, jug, ley, mm, sonido }) {
@@ -19,6 +29,7 @@ export class Robo {
       const aro = new THREE.Mesh(new THREE.TorusGeometry(.7, .045, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe08a2e })); aro.position.set(x, .2, z); escena.add(aro); } // aro naranja: esta puerta se puede forzar
   }
   _malla(id) {
+    if (plantillas[id]) return plantillas[id].clone();
     const g = new THREE.Group(), c = (a, h, f, color, y = 0, z = 0, em) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, h, f), new THREE.MeshStandardMaterial({ color, roughness: .5, ...(em ? { emissive: em, emissiveIntensity: .4 } : {}) })); o.position.set(0, y + h / 2, z); o.castShadow = true; g.add(o); };
     if (id === 'tv') { c(1.1, .66, .07, 0x111214, .08, 0, 0x203040); c(.3, .08, .2, 0x111214); }
     else if (id === 'consola') c(.34, .08, .28, 0xe8e8e8);
@@ -45,7 +56,7 @@ export class Robo {
       const sal = Math.hypot(j.x - D.x, j.z - (D.z + 4.4)) < 1.4;
       if (sal) { j.aviso = 'E: salir de la casa'; if (en.pulsada('KeyE')) this.salir(); return true; }
       const o = d.objetos.find(o => o.malla && Math.hypot(j.x - (D.x + SITIOS[o.id][0]), j.z - (D.z + SITIOS[o.id][1])) < 1.3); if (!o) return false;
-      const lleno = !o.dinero && (j.inv.botin?.length || 0) >= MAX_BOTIN; j.aviso = lleno ? `No te cabe más (${MAX_BOTIN} objetos): véndelo en el mercado negro` : `E: coger ${o.nombre}`;
+      const cabe = capacidad(j), lleno = !o.dinero && (j.inv.botin?.length || 0) >= cabe; j.aviso = lleno ? `No te cabe más (${cabe} objetos${j.inv.bolsa ? '' : '; con una bolsa del mercado negro caben 16'}): véndelo en el mercado negro` : `E: coger ${o.nombre}`;
       if (!lleno && en.pulsada('KeyE')) { const msg = coger(j, o); D.g.remove(o.malla); o.malla = null; this.sonido?.pon('compra'); this.ley.di(msg); }
       return true;
     }
@@ -62,13 +73,14 @@ export class Robo {
   _suelta() { this.t = 0; return false; }
   _trasCaja(k) {
     const d = this.dentro; if (!d) return;
-    if (k.abierta) { this.jug.dinero += k.dinero; this.sonido?.pon('compra'); this.ley.di(`¡Caja fuerte abierta! Dentro hay ${k.dinero.toLocaleString('es-ES')} €.`); if (d.cajaMalla) d.cajaMalla.puerta.rotation.y = -1.9; }
+    if (k.abierta) { this.jug.dinero += k.dinero; this.sonido?.pon('compra'); this.ley.di(`¡Caja fuerte abierta! Dentro hay ${k.dinero.toLocaleString('es-ES')} €.`); if (d.cajaMalla?.puerta) d.cajaMalla.puerta.rotation.y = -1.9; }
     else if (k.bloqueada) { this.ley.di('La caja se ha bloqueado y ha saltado la alarma. ¡Sal ya!'); if (!d.suena) { d.suena = true; d.plan.alarma = true; this.sonido?.pon('alarma'); } }
   }
   entrar(c) {
     const D = this.D.casa, p = plan(); this.dentro = { casa: c, plan: p, objetos: p.objetos.map(o => ({ ...o })), t: 0, suena: false };
     for (const o of this.dentro.objetos) { const [x, z, y] = SITIOS[o.id]; o.malla = this._malla(o.id); o.malla.position.set(x, y, z); D.g.add(o.malla); }
-    if (p.caja) { // caja fuerte: cuerpo gris oscuro, puerta con rueda y teclado
+    if (p.caja && plantillas.caja) { const g = plantillas.caja.clone(); g.position.set(CAJA.sitio[0], 0, CAJA.sitio[1]); D.g.add(g); this.dentro.cajaMalla = g; }
+    else if (p.caja) { // caja fuerte sencilla (si no se ha cargado el modelo): cuerpo gris oscuro, puerta con rueda y teclado
       const g = new THREE.Group(), gris = new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: .6, roughness: .4 }), oro = new THREE.MeshStandardMaterial({ color: 0xc9a54a, metalness: .8, roughness: .3 });
       const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(.62, .7, .55), gris); cuerpo.position.y = .35; cuerpo.castShadow = true; g.add(cuerpo);
       const puerta = new THREE.Group(); puerta.position.set(-.29, .35, .28); g.add(puerta); const hoja = new THREE.Mesh(new THREE.BoxGeometry(.56, .62, .04), gris); hoja.position.x = .29; puerta.add(hoja);
